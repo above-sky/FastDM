@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using FastDM.Core;
 using FastDM.Models;
+using FastDM.Views;
 
 namespace FastDM.Tests;
 
@@ -50,6 +51,7 @@ internal static class Program
             ("ChunkDisplayRowInPlaceSyncAndSignedUrlClipboard", TestChunkDisplayRowInPlaceSyncAndSignedUrlClipboard),
             ("SecretProtectorAndSettingsEncryption", TestSecretProtectorAndSettingsEncryption),
             ("BridgeServerRequestBodySizeLimit", TestBridgeServerRequestBodySizeLimit),
+            ("AddDownloadDialogOwnerAttachPolicy", TestAddDownloadDialogOwnerAttachPolicy),
         };
 
         int passed = 0;
@@ -1419,6 +1421,27 @@ internal static class Program
             new StringContent(normal, Encoding.UTF8, "application/json"));
         Assert(okResp.StatusCode == HttpStatusCode.OK, $"Expected 200 for normal body, got {(int)okResp.StatusCode}");
         Assert(received == 1, "Normal request should invoke onDownload");
+    }
+
+    private static Task TestAddDownloadDialogOwnerAttachPolicy()
+    {
+        // 后台托盘 / 最小化 / 主窗口未激活 / 外部触发（剪贴板、浏览器、托盘菜单）均不得关联主窗口 Owner，防止一并弹出主页面
+        Assert(!AddDownloadWindow.ShouldAttachToOwner(preferAttach: false, ownerIsVisible: true, System.Windows.WindowState.Normal, ownerIsActive: true),
+            "External trigger must not attach Owner to MainWindow");
+        Assert(!AddDownloadWindow.ShouldAttachToOwner(preferAttach: true, ownerIsVisible: false, System.Windows.WindowState.Normal, ownerIsActive: true),
+            "Hidden MainWindow must not be attached as Owner");
+        Assert(!AddDownloadWindow.ShouldAttachToOwner(preferAttach: true, ownerIsVisible: true, System.Windows.WindowState.Minimized, ownerIsActive: true),
+            "Minimized MainWindow must not be attached as Owner");
+        Assert(!AddDownloadWindow.ShouldAttachToOwner(preferAttach: true, ownerIsVisible: true, System.Windows.WindowState.Normal, ownerIsActive: false),
+            "Background inactive MainWindow must not be attached as Owner");
+
+        // 仅在主窗口可见、未最小化且处于当前激活态并由主窗口内触发时，才居中附着在主窗口上
+        Assert(AddDownloadWindow.ShouldAttachToOwner(preferAttach: true, ownerIsVisible: true, System.Windows.WindowState.Normal, ownerIsActive: true),
+            "Active visible MainWindow should attach Owner when triggered from MainWindow");
+        Assert(AddDownloadWindow.ShouldAttachToOwner(preferAttach: true, ownerIsVisible: true, System.Windows.WindowState.Maximized, ownerIsActive: true),
+            "Active maximized MainWindow should attach Owner when triggered from MainWindow");
+
+        return Task.CompletedTask;
     }
 
     private static string CreateTempDir()

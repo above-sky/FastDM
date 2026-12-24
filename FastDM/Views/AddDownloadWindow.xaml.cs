@@ -12,6 +12,7 @@ public partial class AddDownloadWindow : Window
     public string? CustomFileName { get; private set; }
     public int ThreadCount { get; private set; } = 8;
     public bool StartImmediately { get; private set; } = true;
+    public bool BringToFrontOnShow { get; set; }
 
     public AddDownloadWindow(AppSettings settings, string? initialUrl = null, string? initialFileName = null)
     {
@@ -21,8 +22,28 @@ public partial class AddDownloadWindow : Window
         FileNameBox.Text = initialFileName ?? string.Empty;
         SaveDirBox.Text = settings.DefaultSaveDirectory;
         ThreadsBox.Text = settings.DefaultThreads.ToString();
-        UrlBox.Focus();
+        ContentRendered += (_, _) =>
+        {
+            if (BringToFrontOnShow)
+            {
+                Topmost = true;
+                Activate();
+                Topmost = false;
+            }
+            UrlBox.Focus();
+            UrlBox.SelectAll();
+        };
     }
+
+    public static bool ShouldAttachToOwner(
+        bool preferAttach,
+        bool ownerIsVisible,
+        WindowState ownerWindowState,
+        bool ownerIsActive) =>
+        preferAttach &&
+        ownerIsVisible &&
+        ownerWindowState != WindowState.Minimized &&
+        ownerIsActive;
 
     private void BrowseDir_Click(object sender, RoutedEventArgs e)
     {
@@ -41,13 +62,13 @@ public partial class AddDownloadWindow : Window
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
-            MessageBox.Show("请输入有效的 HTTP / HTTPS 下载地址。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, "请输入有效的 HTTP / HTTPS 下载地址。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         if (!int.TryParse(ThreadsBox.Text.Trim(), out int threads) || threads < 1 || threads > 64)
         {
-            MessageBox.Show("线程数必须为 1 到 64 之间的整数。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, "线程数必须为 1 到 64 之间的整数。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 

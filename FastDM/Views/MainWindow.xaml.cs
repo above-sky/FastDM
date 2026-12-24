@@ -154,10 +154,7 @@ public partial class MainWindow : Window
         _trayIcon = new TrayIconService();
         _trayIcon.ShowWindowRequested += () => Dispatcher.BeginInvoke(RestoreFromTray);
         _trayIcon.AddDownloadRequested += () => Dispatcher.BeginInvoke(() =>
-        {
-            RestoreFromTray();
-            AddTask_Click(this, new RoutedEventArgs());
-        });
+            OpenAddDownloadDialog(TryGetClipboardHttpUrl(), attachToMainWindow: false));
         _trayIcon.ResumeAllRequested += () => Dispatcher.BeginInvoke(() =>
         {
             foreach (var t in _manager.Tasks.Where(x => x.Status is DownloadStatus.Paused or DownloadStatus.Error).ToList())
@@ -311,7 +308,7 @@ public partial class MainWindow : Window
                 Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
                 (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
             {
-                OpenAddDownloadDialog(url);
+                OpenAddDownloadDialog(url, attachToMainWindow: true);
             }
             else
             {
@@ -391,9 +388,8 @@ public partial class MainWindow : Window
         _clipboardDialogOpen = true;
         try
         {
-            RestoreFromTray();
             AppendLog($"剪贴板检测到可下载链接：{text}");
-            OpenAddDownloadDialog(text);
+            OpenAddDownloadDialog(text, attachToMainWindow: false);
         }
         finally
         {
@@ -553,19 +549,11 @@ public partial class MainWindow : Window
             }
             else
             {
-                RestoreFromTray();
-                var dlg = new AddDownloadWindow(_manager.Settings, req.Url, req.FileName) { Owner = this };
-                if (dlg.ShowDialog() == true)
-                {
-                    TryAddTaskWithDuplicateCheck(
-                        url: dlg.DownloadUrl,
-                        saveDirectory: dlg.SaveDirectory,
-                        fileName: dlg.CustomFileName,
-                        threadCount: dlg.ThreadCount,
-                        extraHeaders: req.ExtraHeaders,
-                        autoStart: dlg.StartImmediately,
-                        isCustomDir: !string.Equals(dlg.SaveDirectory.TrimEnd('\\', '/'), _manager.Settings.DefaultSaveDirectory.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase));
-                }
+                OpenAddDownloadDialog(
+                    initialUrl: req.Url,
+                    initialFileName: req.FileName,
+                    extraHeaders: req.ExtraHeaders,
+                    attachToMainWindow: false);
             }
         });
 
@@ -1017,9 +1005,32 @@ public partial class MainWindow : Window
     private List<DownloadTaskItem> GetSelectedTasks() =>
         TaskGrid.SelectedItems.OfType<DownloadTaskItem>().ToList();
 
-    private void OpenAddDownloadDialog(string? initialUrl)
+    private void OpenAddDownloadDialog(
+        string? initialUrl,
+        string? initialFileName = null,
+        Dictionary<string, string>? extraHeaders = null,
+        bool attachToMainWindow = false)
     {
-        var dlg = new AddDownloadWindow(_manager.Settings, initialUrl) { Owner = this };
+        var dlg = new AddDownloadWindow(_manager.Settings, initialUrl, initialFileName);
+        bool attachOwner = AddDownloadWindow.ShouldAttachToOwner(
+            preferAttach: attachToMainWindow,
+            ownerIsVisible: IsVisible,
+            ownerWindowState: WindowState,
+            ownerIsActive: IsActive);
+
+        if (attachOwner)
+        {
+            dlg.Owner = this;
+            dlg.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            dlg.ShowInTaskbar = false;
+        }
+        else
+        {
+            dlg.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            dlg.ShowInTaskbar = true;
+            dlg.BringToFrontOnShow = true;
+        }
+
         if (dlg.ShowDialog() == true)
         {
             TryAddTaskWithDuplicateCheck(
@@ -1027,15 +1038,14 @@ public partial class MainWindow : Window
                 saveDirectory: dlg.SaveDirectory,
                 fileName: dlg.CustomFileName,
                 threadCount: dlg.ThreadCount,
-                extraHeaders: null,
+                extraHeaders: extraHeaders,
                 autoStart: dlg.StartImmediately,
                 isCustomDir: !string.Equals(dlg.SaveDirectory.TrimEnd('\\', '/'), _manager.Settings.DefaultSaveDirectory.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase));
         }
     }
 
-    private void AddTask_Click(object sender, RoutedEventArgs e)
+    private static string? TryGetClipboardHttpUrl()
     {
-        string? clipUrl = null;
         try
         {
             if (Clipboard.ContainsText())
@@ -1044,13 +1054,18 @@ public partial class MainWindow : Window
                 if (Uri.TryCreate(text, UriKind.Absolute, out var uri) &&
                     (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
                 {
-                    clipUrl = text;
+                    return text;
                 }
             }
         }
         catch { }
 
-        OpenAddDownloadDialog(clipUrl);
+        return null;
+    }
+
+    private void AddTask_Click(object sender, RoutedEventArgs e)
+    {
+        OpenAddDownloadDialog(TryGetClipboardHttpUrl(), attachToMainWindow: true);
     }
 
     private void RowTogglePauseResume_Click(object sender, RoutedEventArgs e)
