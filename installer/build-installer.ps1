@@ -1,6 +1,6 @@
 ﻿param(
     [switch]$SelfContained,
-    [string]$Version = "1.0.10.261224"
+    [string]$Version = "1.0.11.261224"
 )
 
 $ErrorActionPreference = "Stop"

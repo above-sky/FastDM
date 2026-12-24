@@ -317,6 +317,7 @@
                                         <ContextMenu>
                                             <MenuItem Header="开始 / 断点续传" Click="ResumeSelected_Click"/>
                                             <MenuItem Header="暂停" Click="PauseSelected_Click"/>
+                                            <MenuItem Header="显示独立进度窗口" Click="ShowTaskProgressWindow_Click"/>
                                             <MenuItem Header="刷新失效下载地址..." Click="RefreshUrl_Click"/>
                                             <MenuItem Header="重新下载" Click="RestartSelected_Click"/>
                                             <Separator/>

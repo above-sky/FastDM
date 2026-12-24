@@ -62,6 +62,16 @@ public sealed class DownloadManager : IDisposable
         }
     }
 
+    public bool ContainsTask(string taskId)
+    {
+        if (string.IsNullOrEmpty(taskId))
+            return false;
+        lock (TasksSyncRoot)
+        {
+            return Tasks.Any(t => string.Equals(t.Id, taskId, StringComparison.Ordinal));
+        }
+    }
+
     public bool IsPathOwnedByOtherTask(string fullPath, string taskId)
     {
         var normalized = Path.GetFullPath(fullPath);

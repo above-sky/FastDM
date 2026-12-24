@@ -40,6 +40,7 @@ public partial class SettingsWindow : Window
             BlockedSites = current.BlockedSites,
             BypassModifierKey = current.BypassModifierKey,
             AutoStartBrowserDownloads = current.AutoStartBrowserDownloads,
+            PopupToTopOnComplete = current.PopupToTopOnComplete,
             MinimizeToTrayOnClose = current.MinimizeToTrayOnClose,
             MonitorClipboard = current.MonitorClipboard,
             OrganizeByCategory = current.OrganizeByCategory
@@ -65,6 +66,7 @@ public partial class SettingsWindow : Window
         SelectBypassKeyTag(current.GetNormalizedBypassKey());
         BlockedSitesBox.Text = current.BlockedSites;
         AutoStartBrowserCheck.IsChecked = current.AutoStartBrowserDownloads;
+        PopupToTopOnCompleteCheck.IsChecked = current.PopupToTopOnComplete;
         MinimizeToTrayCheck.IsChecked = current.MinimizeToTrayOnClose;
         MonitorClipboardCheck.IsChecked = current.MonitorClipboard;
         OrganizeByCategoryCheck.IsChecked = current.OrganizeByCategory;
@@ -218,6 +220,7 @@ public partial class SettingsWindow : Window
             BlockedSites = BlockedSitesBox.Text.Trim(),
             BypassModifierKey = selectedBypassKey,
             AutoStartBrowserDownloads = AutoStartBrowserCheck.IsChecked == true,
+            PopupToTopOnComplete = PopupToTopOnCompleteCheck.IsChecked == true,
             MinimizeToTrayOnClose = MinimizeToTrayCheck.IsChecked == true,
             MonitorClipboard = MonitorClipboardCheck.IsChecked == true,
             OrganizeByCategory = OrganizeByCategoryCheck.IsChecked == true,

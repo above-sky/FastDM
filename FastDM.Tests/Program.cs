@@ -52,6 +52,7 @@ internal static class Program
             ("SecretProtectorAndSettingsEncryption", TestSecretProtectorAndSettingsEncryption),
             ("BridgeServerRequestBodySizeLimit", TestBridgeServerRequestBodySizeLimit),
             ("AddDownloadDialogOwnerAttachPolicy", TestAddDownloadDialogOwnerAttachPolicy),
+            ("IdmProgressDialogLifecycleAndPopupSetting", TestIdmProgressDialogLifecycleAndPopupSetting),
         };
 
         int passed = 0;
@@ -1442,6 +1443,76 @@ internal static class Program
             "Active maximized MainWindow should attach Owner when triggered from MainWindow");
 
         return Task.CompletedTask;
+    }
+
+    private static async Task TestIdmProgressDialogLifecycleAndPopupSetting()
+    {
+        // 1. 验证 PopupToTopOnComplete 默认开启且可正常持久化开关状态
+        var tmpDir = CreateTempDir();
+        try
+        {
+            var settingsPath = Path.Combine(tmpDir, "settings.json");
+            var def = new AppSettings();
+            Assert(def.PopupToTopOnComplete, "PopupToTopOnComplete should default to true");
+
+            def.PopupToTopOnComplete = false;
+            def.Save(settingsPath);
+            var reloadedOff = AppSettings.Load(settingsPath);
+            Assert(!reloadedOff.PopupToTopOnComplete, "PopupToTopOnComplete=false must persist across Save/Load");
+
+            reloadedOff.PopupToTopOnComplete = true;
+            reloadedOff.Save(settingsPath);
+            var reloadedOn = AppSettings.Load(settingsPath);
+            Assert(reloadedOn.PopupToTopOnComplete, "PopupToTopOnComplete=true must persist across Save/Load");
+
+            // 2. 验证阶段状态映射（下载中 -> Progress，完成 -> Completed）
+            Assert(AddDownloadWindow.GetDialogModeForStatus(DownloadStatus.Downloading) == AddDownloadViewMode.Progress,
+                "Downloading should map to Progress mode");
+            Assert(AddDownloadWindow.GetDialogModeForStatus(DownloadStatus.Paused) == AddDownloadViewMode.Progress,
+                "Paused should map to Progress mode");
+            Assert(AddDownloadWindow.GetDialogModeForStatus(DownloadStatus.Error) == AddDownloadViewMode.Progress,
+                "Error should map to Progress mode");
+            Assert(AddDownloadWindow.GetDialogModeForStatus(DownloadStatus.Completed) == AddDownloadViewMode.Completed,
+                "Completed should map to Completed mode");
+
+            // 3. 验证下载完成弹至顶部的开关与防重复置顶逻辑
+            Assert(AddDownloadWindow.ShouldPopToTopOnCompletion(true, false, DownloadStatus.Completed),
+                "Should pop to top once when enabled and completed");
+            Assert(!AddDownloadWindow.ShouldPopToTopOnCompletion(true, true, DownloadStatus.Completed),
+                "Must not repeatedly pop to top after completion already handled");
+            Assert(!AddDownloadWindow.ShouldPopToTopOnCompletion(false, false, DownloadStatus.Completed),
+                "Must not pop to top when toggle is disabled");
+            Assert(!AddDownloadWindow.ShouldPopToTopOnCompletion(true, false, DownloadStatus.Downloading),
+                "Must not pop to top while still downloading");
+
+            // 4. 验证 IDM 风格实时窗口标题格式
+            var t = new DownloadTaskItem
+            {
+                FileName = "demo.zip",
+                TotalSize = 1000,
+                DownloadedBytes = 500,
+                Status = DownloadStatus.Downloading
+            };
+            Assert(AddDownloadWindow.FormatProgressWindowTitle(t) == "50.0% - demo.zip - FastDM",
+                $"Unexpected downloading title: {AddDownloadWindow.FormatProgressWindowTitle(t)}");
+            t.Status = DownloadStatus.Paused;
+            Assert(AddDownloadWindow.FormatProgressWindowTitle(t) == "已暂停 - demo.zip - FastDM",
+                $"Unexpected paused title: {AddDownloadWindow.FormatProgressWindowTitle(t)}");
+            t.Status = DownloadStatus.Completed;
+            Assert(AddDownloadWindow.FormatProgressWindowTitle(t) == "下载完成 - demo.zip - FastDM",
+                $"Unexpected completed title: {AddDownloadWindow.FormatProgressWindowTitle(t)}");
+
+            // 5. 验证 DownloadManager.ContainsTask 供独立进度窗口检测任务移除
+            using var mgr = new DownloadManager(new AppSettings { DefaultSaveDirectory = tmpDir }, Path.Combine(tmpDir, "tasks.json"));
+            var added = mgr.AddTask("https://example.com/a.zip", tmpDir, "a.zip", autoStart: false);
+            Assert(mgr.ContainsTask(added.Id), "Expected ContainsTask == true after AddTask");
+            await mgr.DeleteTaskAsync(added, deleteFiles: false);
+            Assert(!mgr.ContainsTask(added.Id), "Expected ContainsTask == false after DeleteTaskAsync");
+        }
+        finally
+        {
+            Directory.Delete(tmpDir, true);
+        }
     }
 
     private static string CreateTempDir()

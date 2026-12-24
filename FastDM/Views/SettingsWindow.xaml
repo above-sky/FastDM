@@ -158,6 +158,7 @@
                         <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,10"/>
 
                         <CheckBox x:Name="AutoStartBrowserCheck" Content="浏览器接管到下载时自动开始（取消勾选则弹出新建对话框）" Margin="0,0,0,8"/>
+                        <CheckBox x:Name="PopupToTopOnCompleteCheck" Content="独立下载弹窗完成后自动弹至窗口顶部" Margin="0,0,0,8"/>
                         <CheckBox x:Name="MinimizeToTrayCheck" Content="点击关闭按钮时最小化到系统托盘（后台继续下载与接管）" Margin="0,0,0,8"/>
                         <CheckBox x:Name="MonitorClipboardCheck" Content="后台自动监听剪贴板中的可下载文件链接"/>
                         </StackPanel>

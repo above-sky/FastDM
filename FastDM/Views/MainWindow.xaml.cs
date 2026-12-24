@@ -71,6 +71,7 @@ public partial class MainWindow : Window
     private readonly ICollectionView _taskView;
     private readonly ObservableCollection<ChunkDisplayRow> _chunkRows = new();
     private readonly ObservableCollection<string> _logEntries = new();
+    private readonly List<AddDownloadWindow> _openDownloadWindows = new();
     private readonly DispatcherTimer _uiTimer;
     private readonly DispatcherTimer _toastTimer;
     private readonly TrayIconService _trayIcon;
@@ -114,6 +115,11 @@ public partial class MainWindow : Window
             {
                 Dispatcher.BeginInvoke(() =>
                 {
+                    bool hasProgressPopup = _openDownloadWindows.Any(w =>
+                        string.Equals(w.TrackedTaskId, task.Id, StringComparison.Ordinal));
+                    if (hasProgressPopup)
+                        return;
+
                     if (!IsVisible || WindowState == WindowState.Minimized)
                         _trayIcon?.ShowBalloon("FastDM 下载完成", task.FileName);
                     else
@@ -456,6 +462,11 @@ public partial class MainWindow : Window
 
         _uiTimer.Stop();
         _toastTimer.Stop();
+        foreach (var win in _openDownloadWindows.ToList())
+        {
+            try { win.Close(); } catch { }
+        }
+        _openDownloadWindows.Clear();
         _manager.Dispose();
         _bridgeServer.Dispose();
         _trayIcon.Dispose();
@@ -469,7 +480,8 @@ public partial class MainWindow : Window
         Dictionary<string, string>? extraHeaders,
         bool autoStart,
         bool isCustomDir,
-        bool fromBrowserAutoStart = false)
+        bool fromBrowserAutoStart = false,
+        Window? promptOwner = null)
     {
         var existing = _manager.FindDuplicateTask(url);
         if (existing is not null)
@@ -484,11 +496,18 @@ public partial class MainWindow : Window
 
             if (existing.Status == DownloadStatus.Completed && File.Exists(existing.FullPath))
             {
-                var choice = MessageBox.Show(
-                    $"该链接之前已下载完成：\n{existing.FileName}\n路径：{existing.FullPath}\n\n[是] 直接打开已有文件\n[否] 重新下载一份\n[取消] 忽略本次操作",
-                    "重复链接提醒",
-                    MessageBoxButton.YesNoCancel,
-                    MessageBoxImage.Question);
+                var choice = promptOwner is not null
+                    ? MessageBox.Show(
+                        promptOwner,
+                        $"该链接之前已下载完成：\n{existing.FileName}\n路径：{existing.FullPath}\n\n[是] 直接打开已有文件\n[否] 重新下载一份\n[取消] 忽略本次操作",
+                        "重复链接提醒",
+                        MessageBoxButton.YesNoCancel,
+                        MessageBoxImage.Question)
+                    : MessageBox.Show(
+                        $"该链接之前已下载完成：\n{existing.FileName}\n路径：{existing.FullPath}\n\n[是] 直接打开已有文件\n[否] 重新下载一份\n[取消] 忽略本次操作",
+                        "重复链接提醒",
+                        MessageBoxButton.YesNoCancel,
+                        MessageBoxImage.Question);
                 if (choice == MessageBoxResult.Yes)
                 {
                     Process.Start(new ProcessStartInfo(existing.FullPath) { UseShellExecute = true });
@@ -499,11 +518,18 @@ public partial class MainWindow : Window
             }
             else if (existing.Status is DownloadStatus.Paused or DownloadStatus.Error)
             {
-                var choice = MessageBox.Show(
-                    $"该链接已存在未完成记录：\n{existing.FileName}（{existing.StatusDisplay}，进度 {existing.ProgressDisplay}）\n\n[是] 从断点继续原任务\n[否] 新建一个独立任务\n[取消] 忽略本次操作",
-                    "重复链接提醒",
-                    MessageBoxButton.YesNoCancel,
-                    MessageBoxImage.Question);
+                var choice = promptOwner is not null
+                    ? MessageBox.Show(
+                        promptOwner,
+                        $"该链接已存在未完成记录：\n{existing.FileName}（{existing.StatusDisplay}，进度 {existing.ProgressDisplay}）\n\n[是] 从断点继续原任务\n[否] 新建一个独立任务\n[取消] 忽略本次操作",
+                        "重复链接提醒",
+                        MessageBoxButton.YesNoCancel,
+                        MessageBoxImage.Question)
+                    : MessageBox.Show(
+                        $"该链接已存在未完成记录：\n{existing.FileName}（{existing.StatusDisplay}，进度 {existing.ProgressDisplay}）\n\n[是] 从断点继续原任务\n[否] 新建一个独立任务\n[取消] 忽略本次操作",
+                        "重复链接提醒",
+                        MessageBoxButton.YesNoCancel,
+                        MessageBoxImage.Question);
                 if (choice == MessageBoxResult.Yes)
                 {
                     _manager.StartOrQueueTask(existing);
@@ -1011,7 +1037,52 @@ public partial class MainWindow : Window
         Dictionary<string, string>? extraHeaders = null,
         bool attachToMainWindow = false)
     {
-        var dlg = new AddDownloadWindow(_manager.Settings, initialUrl, initialFileName);
+        AddDownloadWindow? dlg = null;
+        dlg = new AddDownloadWindow(
+            _manager.Settings,
+            initialUrl,
+            initialFileName,
+            manager: _manager,
+            onConfirm: senderWin =>
+            {
+                var item = TryAddTaskWithDuplicateCheck(
+                    url: senderWin.DownloadUrl,
+                    saveDirectory: senderWin.SaveDirectory,
+                    fileName: senderWin.CustomFileName,
+                    threadCount: senderWin.ThreadCount,
+                    extraHeaders: extraHeaders,
+                    autoStart: senderWin.StartImmediately,
+                    isCustomDir: !string.Equals(
+                        senderWin.SaveDirectory.TrimEnd('\\', '/'),
+                        _manager.Settings.DefaultSaveDirectory.TrimEnd('\\', '/'),
+                        StringComparison.OrdinalIgnoreCase),
+                    promptOwner: senderWin);
+
+                if (item is null)
+                    return null;
+
+                // 重复链接选择了“直接打开已有已完成文件”时，关闭当前新建窗口即可
+                if (item.Status == DownloadStatus.Completed)
+                    return null;
+
+                // 若已有独立进度窗口正在跟踪同一任务，直接置前该窗口并关闭重复新建窗口
+                var existingPopup = _openDownloadWindows.FirstOrDefault(w =>
+                    !ReferenceEquals(w, senderWin) &&
+                    string.Equals(w.TrackedTaskId, item.Id, StringComparison.Ordinal));
+                if (existingPopup is not null)
+                {
+                    existingPopup.BringOnlyThisWindowToFront();
+                    return null;
+                }
+
+                return item;
+            },
+            onPopupToTopChanged: enabled =>
+            {
+                _manager.Settings.PopupToTopOnComplete = enabled;
+                _manager.Settings.Save();
+            });
+
         bool attachOwner = AddDownloadWindow.ShouldAttachToOwner(
             preferAttach: attachToMainWindow,
             ownerIsVisible: IsVisible,
@@ -1031,17 +1102,47 @@ public partial class MainWindow : Window
             dlg.BringToFrontOnShow = true;
         }
 
-        if (dlg.ShowDialog() == true)
+        _openDownloadWindows.Add(dlg);
+        dlg.Closed += (_, _) => _openDownloadWindows.Remove(dlg);
+        dlg.Show();
+    }
+
+    private void OpenTaskProgressWindow(DownloadTaskItem item)
+    {
+        var existing = _openDownloadWindows.FirstOrDefault(w =>
+            string.Equals(w.TrackedTaskId, item.Id, StringComparison.Ordinal));
+        if (existing is not null)
         {
-            TryAddTaskWithDuplicateCheck(
-                url: dlg.DownloadUrl,
-                saveDirectory: dlg.SaveDirectory,
-                fileName: dlg.CustomFileName,
-                threadCount: dlg.ThreadCount,
-                extraHeaders: extraHeaders,
-                autoStart: dlg.StartImmediately,
-                isCustomDir: !string.Equals(dlg.SaveDirectory.TrimEnd('\\', '/'), _manager.Settings.DefaultSaveDirectory.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase));
+            existing.BringOnlyThisWindowToFront();
+            return;
         }
+
+        var dlg = new AddDownloadWindow(
+            _manager.Settings,
+            item.Url,
+            item.FileName,
+            manager: _manager,
+            onPopupToTopChanged: enabled =>
+            {
+                _manager.Settings.PopupToTopOnComplete = enabled;
+                _manager.Settings.Save();
+            })
+        {
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            ShowInTaskbar = true,
+            BringToFrontOnShow = true
+        };
+
+        _openDownloadWindows.Add(dlg);
+        dlg.Closed += (_, _) => _openDownloadWindows.Remove(dlg);
+        dlg.AttachTaskAndTrack(item);
+        dlg.Show();
+    }
+
+    private void ShowTaskProgressWindow_Click(object sender, RoutedEventArgs e)
+    {
+        if (TaskGrid.SelectedItem is DownloadTaskItem item)
+            OpenTaskProgressWindow(item);
     }
 
     private static string? TryGetClipboardHttpUrl()
