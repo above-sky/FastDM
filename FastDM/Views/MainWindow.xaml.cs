@@ -155,7 +155,9 @@ public partial class MainWindow : Window
                 blockedSites = _manager.Settings.GetBlockedSiteList(),
                 bypassKey = _manager.Settings.GetNormalizedBypassKey()
             },
-            isSiteBlocked: url => _manager.Settings.IsSiteBlocked(url));
+            isSiteBlocked: url => _manager.Settings.IsSiteBlocked(url),
+            tasksProvider: () => BridgeServer.BuildTasksSnapshot(_manager),
+            onTaskAction: HandleBrowserTaskActionAsync);
 
         _trayIcon = new TrayIconService();
         _trayIcon.ShowWindowRequested += () => Dispatcher.BeginInvoke(RestoreFromTray);
@@ -589,6 +591,49 @@ public partial class MainWindow : Window
             accepted = true,
             active = _manager.ActiveDownloadCount
         };
+    }
+
+    private Task<BridgeActionResult> HandleBrowserTaskActionAsync(BrowserTaskActionRequest req)
+    {
+        return BridgeServer.ExecuteTaskActionAsync(
+            _manager,
+            req,
+            onOpenFile: async task => await Dispatcher.InvokeAsync(() =>
+            {
+                if (!File.Exists(task.FullPath))
+                    return new BridgeActionResult(404, new { ok = false, error = "文件尚未完成或已被移动" });
+
+                Process.Start(new ProcessStartInfo(task.FullPath) { UseShellExecute = true });
+                return new BridgeActionResult(200, new { ok = true, action = "open_file", taskId = task.Id });
+            }),
+            onOpenFolder: async task => await Dispatcher.InvokeAsync(() =>
+            {
+                if (!File.Exists(task.FullPath) && !Directory.Exists(task.SaveDirectory))
+                    return new BridgeActionResult(404, new { ok = false, error = "目标文件夹不存在" });
+
+                OpenItemFolder(task);
+                return new BridgeActionResult(200, new { ok = true, action = "open_folder", taskId = task.Id });
+            }),
+            onShowPopup: async task => await Dispatcher.InvokeAsync(() =>
+            {
+                OpenTaskProgressWindow(task);
+                return new BridgeActionResult(200, new { ok = true, action = "show_popup", taskId = task.Id });
+            }),
+            onOpenMain: async () => await Dispatcher.InvokeAsync(() =>
+            {
+                RestoreFromTray();
+                return new BridgeActionResult(200, new { ok = true, action = "open_main" });
+            }),
+            onNewDownload: async () => await Dispatcher.InvokeAsync(() =>
+            {
+                OpenAddDownloadDialog(TryGetClipboardHttpUrl(), attachToMainWindow: false);
+                return new BridgeActionResult(200, new { ok = true, action = "new_download" });
+            }),
+            onTasksMutated: () => Dispatcher.BeginInvoke(() =>
+            {
+                _uiStateDirty = true;
+                RefreshCountsAndEmptyState();
+            }));
     }
 
     private void ApplyBridgeSetting()

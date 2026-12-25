@@ -2,77 +2,686 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <title>FastDM 浏览器接管</title>
+  <title>FastDM 下载管理</title>
   <style>
-    body { width: 320px; margin: 0; padding: 14px; font-family: "Microsoft YaHei", system-ui, sans-serif; font-size: 12.5px; color: #222; background: #fafafa; }
-    h3 { margin: 0 0 10px; font-size: 15px; }
-    .status { padding: 7px 10px; border-radius: 6px; margin-bottom: 10px; font-size: 12px; background: #eceff1; color: #455a64; }
-    .status.ok { background: #e8f5e9; color: #2e7d32; }
-    .status.err { background: #ffebee; color: #c62828; }
-    .desktop-sync { padding: 7px 10px; border-radius: 6px; margin-bottom: 10px; font-size: 11.5px; background: #eef4fb; color: #1565c0; line-height: 1.45; }
-    .row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-    .field { margin-bottom: 8px; }
-    .field label { display: block; font-size: 11.5px; color: #455a64; margin-bottom: 3px; }
-    input[type="number"] { width: 90px; padding: 4px 6px; border: 1px solid #cfd8dc; border-radius: 4px; }
-    input[type="text"] { width: 100%; box-sizing: border-box; padding: 5px 6px; border: 1px solid #cfd8dc; border-radius: 4px; font-size: 12px; }
-    details { margin-top: 8px; border: 1px solid #e0e6ec; border-radius: 6px; padding: 8px; background: #fff; }
-    summary { cursor: pointer; font-weight: 600; color: #1976d2; font-size: 12.5px; }
-    .actions { display: flex; gap: 8px; margin-top: 12px; }
-    button { flex: 1; padding: 6px 10px; border: none; border-radius: 5px; cursor: pointer; font-size: 12px; }
-    #saveBtn { background: #1976d2; color: #fff; }
-    #pingBtn { background: #e0e0e0; color: #222; }
-    .tip { margin-top: 8px; font-size: 11px; color: #666; line-height: 1.4; }
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #1976d2;
+      --primary-hover: #1565c0;
+      --primary-soft: #e8f1fb;
+      --success: #2e7d32;
+      --success-soft: #e8f5e9;
+      --warning: #b45309;
+      --warning-soft: #fef3c7;
+      --danger: #c62828;
+      --danger-soft: #ffebee;
+      --neutral-soft: #eef2f6;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      width: 410px;
+      margin: 0;
+      padding: 0;
+      font-family: "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+      font-size: 12.5px;
+      color: var(--text);
+      background: var(--bg);
+      overflow-x: hidden;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 11px 14px 9px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .brand-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--text);
+    }
+
+    .conn-line {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 2px;
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #94a3b8;
+      flex-shrink: 0;
+    }
+    .dot.ok { background: #22c55e; }
+    .dot.busy { background: var(--primary); }
+    .dot.err { background: #ef4444; }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      border: 1px solid transparent;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 11.5px;
+      font-family: inherit;
+      padding: 5px 9px;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+    .btn-ghost {
+      background: var(--neutral-soft);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-ghost:hover:not(:disabled) {
+      background: #e2e8f0;
+    }
+    .btn-danger-soft {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .btn-danger-soft:hover:not(:disabled) {
+      background: #ffcdd2;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 8px 14px 0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      position: relative;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 10px 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .tab-btn.active {
+      color: var(--primary);
+    }
+    .tab-btn.active::after {
+      content: "";
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 0;
+      height: 2.5px;
+      border-radius: 2px 2px 0 0;
+      background: var(--primary);
+    }
+
+    .tab-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--neutral-soft);
+      color: var(--muted);
+    }
+    .tab-btn.active .tab-pill {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .panel {
+      display: none;
+      padding: 10px 12px 12px;
+    }
+    .panel.active {
+      display: block;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12px;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: var(--primary);
+    }
+
+    .filters {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .filter-chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .filter-chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .batch-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .batch-btn {
+      padding: 4px 7px;
+      font-size: 11px;
+    }
+
+    .task-list {
+      max-height: 365px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-right: 2px;
+    }
+
+    .task-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      transition: border-color 0.15s ease;
+    }
+    .task-card:hover {
+      border-color: #cbd5e1;
+    }
+
+    .task-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .task-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .ext-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: var(--neutral-soft);
+      color: #475569;
+      flex-shrink: 0;
+    }
+
+    .task-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      background: var(--neutral-soft);
+      color: #475569;
+    }
+    .status-badge.downloading { background: var(--primary-soft); color: var(--primary); }
+    .status-badge.queued { background: var(--warning-soft); color: var(--warning); }
+    .status-badge.completed { background: var(--success-soft); color: var(--success); }
+    .status-badge.error { background: var(--danger-soft); color: var(--danger); }
+    .status-badge.paused { background: var(--neutral-soft); color: #475569; }
+
+    .progress-track {
+      height: 5px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--primary);
+      transition: width 0.2s ease;
+    }
+    .progress-fill.completed { background: #22c55e; }
+    .progress-fill.paused { background: #94a3b8; }
+    .progress-fill.error { background: #ef4444; }
+    .progress-fill.queued { background: #f59e0b; }
+    .progress-fill.indeterminate {
+      width: 45% !important;
+      animation: indeterminate-slide 1.2s infinite ease-in-out;
+    }
+
+    @keyframes indeterminate-slide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(260%); }
+    }
+
+    .task-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+
+    .meta-left, .meta-right {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .meta-right.error-text {
+      color: var(--danger);
+      max-width: 58%;
+    }
+    .meta-left.missing-file {
+      color: var(--warning);
+    }
+
+    .task-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .act-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .act-btn:hover:not(:disabled) {
+      background: #edf2f7;
+      border-color: #cbd5e1;
+    }
+    .act-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .act-btn.primary {
+      background: var(--primary-soft);
+      border-color: #bfdbfe;
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .act-btn.primary:hover:not(:disabled) {
+      background: #dbeafe;
+    }
+    .act-btn.danger {
+      color: var(--danger);
+      border-color: #fecaca;
+      background: #fff5f5;
+    }
+    .act-btn.danger:hover:not(:disabled) {
+      background: #fee2e2;
+    }
+
+    .delete-confirm {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
+      padding-top: 2px;
+    }
+    .delete-confirm-label {
+      font-size: 11px;
+      color: var(--danger);
+      font-weight: 600;
+    }
+    .delete-confirm-btns {
+      display: flex;
+      gap: 5px;
+    }
+
+    .empty-state {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 26px 16px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .empty-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 5px;
+    }
+    .empty-desc {
+      font-size: 11.5px;
+      line-height: 1.5;
+      margin-bottom: 12px;
+    }
+    .empty-actions {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    /* 设置页样式 */
+    .settings-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 12px;
+    }
+
+    .status-banner {
+      padding: 7px 10px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 11.5px;
+      background: #eceff1;
+      color: #455a64;
+    }
+    .status-banner.ok { background: var(--success-soft); color: var(--success); }
+    .status-banner.err { background: var(--danger-soft); color: var(--danger); }
+
+    .desktop-sync {
+      padding: 7px 10px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      font-size: 11.5px;
+      background: var(--primary-soft);
+      color: #1565c0;
+      line-height: 1.45;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+      gap: 8px;
+    }
+    .field {
+      margin-bottom: 8px;
+    }
+    .field label {
+      display: block;
+      font-size: 11.5px;
+      color: #475569;
+      margin-bottom: 3px;
+    }
+    input[type="number"] {
+      width: 96px;
+      padding: 4px 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      font-size: 12px;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 5px 7px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      font-size: 12px;
+    }
+    details {
+      margin-top: 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      background: #f8fafc;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--primary);
+      font-size: 12px;
+    }
+    .settings-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .settings-actions .btn {
+      flex: 1;
+      padding: 7px 10px;
+      font-size: 12px;
+    }
+    .tip {
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 10px;
+      transform: translateX(-50%);
+      background: rgba(30, 41, 59, 0.94);
+      color: #fff;
+      font-size: 11.5px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+      max-width: 360px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      z-index: 20;
+    }
+    .toast.show {
+      opacity: 1;
+    }
   </style>
 </head>
 <body>
-  <h3>FastDM 浏览器接管</h3>
-  <div id="statusBox" class="status">正在检测 FastDM 连接...</div>
-  <div id="desktopRulesBox" class="desktop-sync">正在同步桌面端屏蔽网站与绕过按键配置...</div>
-
-  <div class="row">
-    <label for="enabled">自动接管浏览器下载</label>
-    <input id="enabled" type="checkbox" />
-  </div>
-
-  <div class="row">
-    <label for="bridgePort">本地监听端口</label>
-    <input id="bridgePort" type="number" min="1" max="65535" />
-  </div>
-
-  <div class="field">
-    <label for="bridgeToken">配对 Token（可选，与 FastDM 设置一致）</label>
-    <input id="bridgeToken" type="text" placeholder="留空表示未启用 Token 校验" />
-  </div>
-
-  <div class="row">
-    <label for="minSizeMb">最小接管大小 (MB)</label>
-    <input id="minSizeMb" type="number" min="0" step="1" />
-  </div>
-
-  <details>
-    <summary>扩展名过滤 & 站点白名单</summary>
-    <div style="margin-top: 8px;">
-      <div class="field">
-        <label for="extWhitelist">扩展名白名单（留空接管全部，逗号分隔）</label>
-        <input id="extWhitelist" type="text" placeholder="例如: zip,rar,7z,exe,iso,mp4,pdf" />
-      </div>
-      <div class="field">
-        <label for="extBlacklist">扩展名黑名单（不接管，逗号分隔）</label>
-        <input id="extBlacklist" type="text" placeholder="例如: html,htm,torrent" />
-      </div>
-      <div class="field">
-        <label for="siteWhitelist">站点白名单（留空不限，支持子域名）</label>
-        <input id="siteWhitelist" type="text" placeholder="例如: github.com,releases.ubuntu.com" />
+  <div class="topbar">
+    <div class="brand">
+      <img class="brand-icon" src="icon48.png" alt="FastDM" />
+      <div class="brand-text">
+        <div class="brand-title">FastDM</div>
+        <div class="conn-line">
+          <span id="connDot" class="dot"></span>
+          <span id="connSummary">正在连接 FastDM...</span>
+        </div>
       </div>
     </div>
-  </details>
-
-  <div class="actions">
-    <button id="saveBtn">保存设置</button>
-    <button id="pingBtn">检测并同步</button>
+    <div class="top-actions">
+      <button id="newDownloadBtn" class="btn btn-primary" title="打开桌面端新建下载窗口">+ 新建</button>
+      <button id="openMainBtn" class="btn btn-ghost" title="唤醒 FastDM 主界面">主界面</button>
+    </div>
   </div>
 
-  <div class="tip">提示：<b>屏蔽网站列表</b>与<b>临时绕过接管快捷键</b>已统一在桌面端 <b>FastDM → 设置 → 浏览器接管与常规</b> 中管理。</div>
+  <div class="tabs">
+    <button id="tabTasksBtn" class="tab-btn active" type="button">
+      <span>下载列表</span>
+      <span id="tasksCountPill" class="tab-pill">0</span>
+    </button>
+    <button id="tabSettingsBtn" class="tab-btn" type="button">
+      <span>接管设置</span>
+    </button>
+  </div>
+
+  <div id="tasksPanel" class="panel active">
+    <div class="toolbar">
+      <input id="searchInput" class="search-input" type="search" placeholder="搜索文件名或域名..." />
+      <div class="batch-actions">
+        <button id="pauseAllBtn" class="btn btn-ghost batch-btn" style="display:none;" title="暂停所有活跃任务">全暂停</button>
+        <button id="resumeAllBtn" class="btn btn-ghost batch-btn" style="display:none;" title="继续所有暂停或失败任务">全继续</button>
+        <button id="clearCompletedBtn" class="btn btn-ghost batch-btn" style="display:none;" title="仅清空已完成记录，不删除本地文件">清完成</button>
+      </div>
+    </div>
+
+    <div class="filters">
+      <button class="filter-chip active" data-filter="all" type="button">全部 <span id="cntAll">0</span></button>
+      <button class="filter-chip" data-filter="active" type="button">下载中 <span id="cntActive">0</span></button>
+      <button class="filter-chip" data-filter="completed" type="button">已完成 <span id="cntCompleted">0</span></button>
+      <button class="filter-chip" data-filter="paused" type="button">暂停/失败 <span id="cntPaused">0</span></button>
+    </div>
+
+    <div id="taskList" class="task-list"></div>
+  </div>
+
+  <div id="settingsPanel" class="panel">
+    <div class="settings-card">
+      <div id="statusBox" class="status-banner">正在检测 FastDM 连接...</div>
+      <div id="desktopRulesBox" class="desktop-sync">正在同步桌面端屏蔽网站与绕过按键配置...</div>
+
+      <div class="row">
+        <label for="enabled">自动接管浏览器下载</label>
+        <input id="enabled" type="checkbox" />
+      </div>
+
+      <div class="row">
+        <label for="showBadge">扩展图标显示下载中数量角标</label>
+        <input id="showBadge" type="checkbox" />
+      </div>
+
+      <div class="row">
+        <label for="bridgePort">本地监听端口</label>
+        <input id="bridgePort" type="number" min="1" max="65535" />
+      </div>
+
+      <div class="field">
+        <label for="bridgeToken">配对 Token（可选，与 FastDM 设置一致）</label>
+        <input id="bridgeToken" type="text" placeholder="留空表示未启用 Token 校验" />
+      </div>
+
+      <div class="row">
+        <label for="minSizeMb">最小接管大小 (MB)</label>
+        <input id="minSizeMb" type="number" min="0" step="1" />
+      </div>
+
+      <details>
+        <summary>扩展名过滤 & 站点白名单</summary>
+        <div style="margin-top: 8px;">
+          <div class="field">
+            <label for="extWhitelist">扩展名白名单（留空接管全部，逗号分隔）</label>
+            <input id="extWhitelist" type="text" placeholder="例如: zip,rar,7z,exe,iso,mp4,pdf" />
+          </div>
+          <div class="field">
+            <label for="extBlacklist">扩展名黑名单（不接管，逗号分隔）</label>
+            <input id="extBlacklist" type="text" placeholder="例如: html,htm,torrent" />
+          </div>
+          <div class="field">
+            <label for="siteWhitelist">站点白名单（留空不限，支持子域名）</label>
+            <input id="siteWhitelist" type="text" placeholder="例如: github.com,releases.ubuntu.com" />
+          </div>
+        </div>
+      </details>
+
+      <div class="settings-actions">
+        <button id="saveBtn" class="btn btn-primary" type="button">保存设置</button>
+        <button id="pingBtn" class="btn btn-ghost" type="button">检测并同步</button>
+      </div>
+
+      <div class="tip">提示：<b>屏蔽网站列表</b>与<b>临时绕过接管快捷键</b>已统一在桌面端 <b>FastDM → 设置 → 浏览器接管与常规</b> 中管理。</div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
   <script src="popup.js"></script>
 </body>
 </html>

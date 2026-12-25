@@ -1,5 +1,6 @@
 const DEFAULT_SETTINGS = {
   enabled: true,
+  showBadge: true,
   bridgePort: 16888,
   bridgeToken: "",
   minSizeMb: 0,
@@ -9,6 +10,8 @@ const DEFAULT_SETTINGS = {
   desktopBlockedSites: [],
   desktopBypassKey: "Alt"
 };
+
+const BADGE_ALARM_NAME = "fastdm-badge-sync";
 
 let bypassUntilMemory = 0;
 let lastConfigSync = 0;
@@ -45,19 +48,109 @@ async function consumeBypassIfActive() {
   return false;
 }
 
+async function applyBadgeCount(activeCount, showBadge) {
+  try {
+    if (!showBadge || !Number.isFinite(activeCount) || activeCount <= 0) {
+      await chrome.action.setBadgeText({ text: "" });
+      return;
+    }
+    const text = activeCount > 99 ? "99+" : String(Math.floor(activeCount));
+    await chrome.action.setBadgeBackgroundColor({ color: "#1976d2" });
+    if (typeof chrome.action.setBadgeTextColor === "function") {
+      await chrome.action.setBadgeTextColor({ color: "#ffffff" });
+    }
+    await chrome.action.setBadgeText({ text });
+  } catch (_err) {}
+}
+
+function ensureBadgeAlarm() {
+  try {
+    if (chrome.alarms) {
+      chrome.alarms.create(BADGE_ALARM_NAME, { periodInMinutes: 1 });
+    }
+  } catch (_err) {}
+}
+
+async function refreshBadgeFromDesktop() {
+  const settings = await getSettings();
+  if (!settings.showBadge) {
+    await applyBadgeCount(0, false);
+    return;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1200);
+  try {
+    const headers = {};
+    if (settings.bridgeToken) headers["X-FastDM-Token"] = settings.bridgeToken;
+    const resp = await fetch(`http://127.0.0.1:${settings.bridgePort}/api/ping`, {
+      headers,
+      signal: controller.signal
+    });
+    if (!resp.ok) {
+      await applyBadgeCount(0, true);
+      return;
+    }
+    const data = await resp.json();
+    if (data && data.ok) {
+      const active = Number(data.active) || 0;
+      const queued = Number(data.queued) || 0;
+      await applyBadgeCount(active + queued, true);
+      if (data.config) {
+        const blockedSites = Array.isArray(data.config.blockedSites) ? data.config.blockedSites : [];
+        const bypassKey = String(data.config.bypassKey || "Alt");
+        await chrome.storage.local.set({
+          desktopBlockedSites: blockedSites,
+          desktopBypassKey: bypassKey
+        });
+      }
+      return;
+    }
+    await applyBadgeCount(0, true);
+  } catch (_err) {
+    await applyBadgeCount(0, true);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg && msg.type === "BYPASS_ONCE") {
     void setBypassOnce(3000);
   } else if (msg && msg.type === "SYNC_DESKTOP_CONFIG") {
     syncDesktopConfig(true).then((cfg) => sendResponse({ ok: Boolean(cfg), config: cfg }));
     return true;
+  } else if (msg && msg.type === "UPDATE_BADGE") {
+    getSettings().then((settings) => {
+      const count = Number(msg.count) || 0;
+      return applyBadgeCount(count, settings.showBadge);
+    });
+  } else if (msg && msg.type === "REFRESH_BADGE") {
+    refreshBadgeFromDesktop().then(() => sendResponse({ ok: true }));
+    return true;
   }
 });
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== "local") return;
+  if (changes.showBadge || changes.bridgePort || changes.bridgeToken) {
+    void refreshBadgeFromDesktop();
+  }
+});
+
+if (chrome.alarms && chrome.alarms.onAlarm) {
+  chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm && alarm.name === BADGE_ALARM_NAME) {
+      void refreshBadgeFromDesktop();
+    }
+  });
+}
 
 async function getSettings() {
   const stored = await chrome.storage.local.get(DEFAULT_SETTINGS);
   return {
     enabled: Boolean(stored.enabled),
+    showBadge: stored.showBadge !== false,
     bridgePort: Number(stored.bridgePort) || DEFAULT_SETTINGS.bridgePort,
     bridgeToken: String(stored.bridgeToken || "").trim(),
     minSizeMb: Number(stored.minSizeMb) || 0,
@@ -260,6 +353,8 @@ chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
         suggest();
         try { await chrome.downloads.cancel(item.id); } catch (_e) {}
         try { await chrome.downloads.erase({ id: item.id }); } catch (_e) {}
+        void refreshBadgeFromDesktop();
+        setTimeout(() => void refreshBadgeFromDesktop(), 1500);
       } else {
         suggest();
       }
@@ -272,11 +367,15 @@ chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
 });
 
 chrome.runtime.onStartup.addListener(() => {
-  syncDesktopConfig(true);
+  ensureBadgeAlarm();
+  void syncDesktopConfig(true);
+  void refreshBadgeFromDesktop();
 });
 
 chrome.runtime.onInstalled.addListener(() => {
-  syncDesktopConfig(true);
+  ensureBadgeAlarm();
+  void syncDesktopConfig(true);
+  void refreshBadgeFromDesktop();
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: "download-with-fastdm",
@@ -293,7 +392,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
   const settings = await getSettings();
   const cookies = await getCookieHeader(url);
-  await sendToFastDM(
+  const accepted = await sendToFastDM(
     {
       url,
       filename: "",
@@ -304,4 +403,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     settings.bridgePort,
     settings.bridgeToken
   );
+  if (accepted) {
+    void refreshBadgeFromDesktop();
+    setTimeout(() => void refreshBadgeFromDesktop(), 1500);
+  }
 });

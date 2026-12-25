@@ -53,6 +53,7 @@ internal static class Program
             ("BridgeServerRequestBodySizeLimit", TestBridgeServerRequestBodySizeLimit),
             ("AddDownloadDialogOwnerAttachPolicy", TestAddDownloadDialogOwnerAttachPolicy),
             ("IdmProgressDialogLifecycleAndPopupSetting", TestIdmProgressDialogLifecycleAndPopupSetting),
+            ("BridgeTasksSnapshotAndActions", TestBridgeTasksSnapshotAndActions),
         };
 
         int passed = 0;
@@ -1532,6 +1533,179 @@ internal static class Program
                 $"Expected frozen completed summary, got '{summary1}' vs '{summary2}'");
             Assert(AddDownloadWindow.FormatCompletedSummary(TimeSpan.Zero, 1024) == "文件已成功保存至本地",
                 "Zero elapsed should show static fallback text");
+        }
+        finally
+        {
+            Directory.Delete(tmpDir, true);
+        }
+    }
+
+    private static async Task TestBridgeTasksSnapshotAndActions()
+    {
+        var tmpDir = CreateTempDir();
+        try
+        {
+            const string token = "bridge-list-secret-token";
+            using var server = new LocalTestServer(CreatePayload(64 * 1024), supportRange: true, chunkDelayMs: 15);
+            using var manager = new DownloadManager(
+                new AppSettings
+                {
+                    DefaultSaveDirectory = tmpDir,
+                    DefaultThreads = 2,
+                    MaxConcurrentDownloads = 2,
+                    UseProxy = false
+                },
+                Path.Combine(tmpDir, "tasks.json"),
+                saveDebounceMs: 50);
+
+            // 准备一个已完成任务（真实落盘文件）和一个暂停任务
+            var doneTask = manager.AddTask($"{server.BaseUrl}/files/done.bin", tmpDir, "done.bin", autoStart: false);
+            var doneFilePath = doneTask.FullPath;
+            await File.WriteAllBytesAsync(doneFilePath, [1, 2, 3, 4]);
+            doneTask.TotalSize = 4;
+            doneTask.DownloadedBytes = 4;
+            doneTask.CompletedDurationSeconds = 1.25;
+            doneTask.CompletedAverageSpeedBytesPerSec = 3200;
+            doneTask.Status = DownloadStatus.Completed;
+
+            var pausedTask = manager.AddTask($"{server.BaseUrl}/files/paused.bin", tmpDir, "paused.bin", autoStart: false);
+            pausedTask.TotalSize = 64 * 1024;
+            pausedTask.DownloadedBytes = 1024;
+            pausedTask.Status = DownloadStatus.Paused;
+
+            bool openMainCalled = false;
+            bool newDownloadCalled = false;
+            string? openFileTaskId = null;
+            string? openFolderTaskId = null;
+            string? showPopupTaskId = null;
+
+            int bridgePort = GetFreePort();
+            using var bridge = new BridgeServer(
+                onDownload: _ => new { ok = true },
+                onPing: () => new { ok = true, active = manager.ActiveDownloadCount, queued = manager.QueuedCount },
+                tokenProvider: () => token,
+                tasksProvider: () => BridgeServer.BuildTasksSnapshot(manager),
+                onTaskAction: req => BridgeServer.ExecuteTaskActionAsync(
+                    manager,
+                    req,
+                    onOpenFile: t =>
+                    {
+                        openFileTaskId = t.Id;
+                        return Task.FromResult(new BridgeActionResult(200, new { ok = true, action = "open_file", taskId = t.Id }));
+                    },
+                    onOpenFolder: t =>
+                    {
+                        openFolderTaskId = t.Id;
+                        return Task.FromResult(new BridgeActionResult(200, new { ok = true, action = "open_folder", taskId = t.Id }));
+                    },
+                    onShowPopup: t =>
+                    {
+                        showPopupTaskId = t.Id;
+                        return Task.FromResult(new BridgeActionResult(200, new { ok = true, action = "show_popup", taskId = t.Id }));
+                    },
+                    onOpenMain: () =>
+                    {
+                        openMainCalled = true;
+                        return Task.FromResult(new BridgeActionResult(200, new { ok = true, action = "open_main" }));
+                    },
+                    onNewDownload: () =>
+                    {
+                        newDownloadCalled = true;
+                        return Task.FromResult(new BridgeActionResult(200, new { ok = true, action = "new_download" }));
+                    }));
+            bridge.Start(bridgePort);
+
+            using var client = new HttpClient(new SocketsHttpHandler { UseProxy = false });
+            var baseUrl = $"http://127.0.0.1:{bridgePort}";
+
+            HttpRequestMessage MakeReq(HttpMethod method, string path, string? json = null, string? origin = "chrome-extension://abcdefghijklmnop", string? tok = token)
+            {
+                var r = new HttpRequestMessage(method, baseUrl + path);
+                if (origin is not null) r.Headers.Add("Origin", origin);
+                if (tok is not null) r.Headers.Add("X-FastDM-Token", tok);
+                if (json is not null) r.Content = new StringContent(json, Encoding.UTF8, "application/json");
+                return r;
+            }
+
+            // 1. 鉴权与 Origin 拦截
+            using (var unauth = await client.SendAsync(MakeReq(HttpMethod.Get, "/api/tasks", tok: "wrong-token")))
+                Assert(unauth.StatusCode == HttpStatusCode.Unauthorized, $"Expected 401, got {unauth.StatusCode}");
+
+            using (var badOrigin = await client.SendAsync(MakeReq(HttpMethod.Get, "/api/tasks", origin: "https://evil.example.com")))
+                Assert(badOrigin.StatusCode == HttpStatusCode.Forbidden, $"Expected 403, got {badOrigin.StatusCode}");
+
+            // 2. GET /api/tasks 返回完整快照与统计
+            using (var tasksResp = await client.SendAsync(MakeReq(HttpMethod.Get, "/api/tasks")))
+            {
+                Assert(tasksResp.StatusCode == HttpStatusCode.OK, $"Expected 200 on /api/tasks, got {tasksResp.StatusCode}");
+                using var doc = JsonDocument.Parse(await tasksResp.Content.ReadAsStringAsync());
+                var root = doc.RootElement;
+                Assert(root.GetProperty("ok").GetBoolean(), "Expected ok=true");
+                Assert(root.GetProperty("totalCount").GetInt32() == 2, "Expected totalCount=2");
+                Assert(root.GetProperty("completed").GetInt32() == 1, "Expected completed=1");
+                Assert(root.GetProperty("pausedOrError").GetInt32() == 1, "Expected pausedOrError=1");
+                var arr = root.GetProperty("tasks");
+                Assert(arr.GetArrayLength() == 2, "Expected 2 tasks");
+                var doneJson = arr.EnumerateArray().First(x => x.GetProperty("id").GetString() == doneTask.Id);
+                Assert(doneJson.GetProperty("fileExists").GetBoolean(), "Expected completed fileExists=true");
+                Assert(Math.Abs(doneJson.GetProperty("completedDurationSeconds").GetDouble() - 1.25) < 0.001,
+                    "Expected completedDurationSeconds=1.25");
+            }
+
+            // 3. 参数与异常校验 (400 / 404)
+            using (var badJson = await client.SendAsync(MakeReq(HttpMethod.Post, "/api/tasks/action", "{not-json")))
+                Assert(badJson.StatusCode == HttpStatusCode.BadRequest, $"Expected 400 on invalid json, got {badJson.StatusCode}");
+
+            using (var missingAction = await client.SendAsync(MakeReq(HttpMethod.Post, "/api/tasks/action", "{}")))
+                Assert(missingAction.StatusCode == HttpStatusCode.BadRequest, $"Expected 400 on missing action, got {missingAction.StatusCode}");
+
+            using (var unknownAction = await client.SendAsync(MakeReq(HttpMethod.Post, "/api/tasks/action", "{\"action\":\"fly\"}")))
+                Assert(unknownAction.StatusCode == HttpStatusCode.BadRequest, $"Expected 400 on unknown action, got {unknownAction.StatusCode}");
+
+            using (var missingId = await client.SendAsync(MakeReq(HttpMethod.Post, "/api/tasks/action", "{\"action\":\"pause\"}")))
+                Assert(missingId.StatusCode == HttpStatusCode.BadRequest, $"Expected 400 on missing taskId, got {missingId.StatusCode}");
+
+            using (var notFound = await client.SendAsync(MakeReq(HttpMethod.Post, "/api/tasks/action", "{\"action\":\"pause\",\"taskId\":\"non-existent\"}")))
+                Assert(notFound.StatusCode == HttpStatusCode.NotFound, $"Expected 404 on unknown taskId, got {notFound.StatusCode}");
+
+            // 4. UI 回调类动作 (open_main / new_download / open_file / open_folder / show_popup)
+            foreach (var payload in new[]
+            {
+                "{\"action\":\"open_main\"}",
+                "{\"action\":\"new_download\"}",
+                $"{{\"action\":\"open_file\",\"taskId\":\"{doneTask.Id}\"}}",
+                $"{{\"action\":\"open_folder\",\"taskId\":\"{doneTask.Id}\"}}",
+                $"{{\"action\":\"show_popup\",\"taskId\":\"{pausedTask.Id}\"}}"
+            })
+            {
+                using var r = await client.SendAsync(MakeReq(HttpMethod.Post, "/api/tasks/action", payload));
+                Assert(r.StatusCode == HttpStatusCode.OK, $"Expected 200 for {payload}, got {r.StatusCode}");
+            }
+            Assert(openMainCalled && newDownloadCalled, "Expected open_main and new_download callbacks invoked");
+            Assert(openFileTaskId == doneTask.Id && openFolderTaskId == doneTask.Id && showPopupTaskId == pausedTask.Id,
+                "Expected task UI callbacks invoked with exact task IDs");
+
+            // 5. resume -> pause_all -> delete(deleteFiles: true) & clear_completed
+            using (var r = await client.SendAsync(MakeReq(HttpMethod.Post, "/api/tasks/action", $"{{\"action\":\"resume\",\"taskId\":\"{pausedTask.Id}\"}}")))
+                Assert(r.StatusCode == HttpStatusCode.OK, "Expected 200 on resume");
+            await Task.Delay(50);
+
+            using (var r = await client.SendAsync(MakeReq(HttpMethod.Post, "/api/tasks/action", "{\"action\":\"pause_all\"}")))
+                Assert(r.StatusCode == HttpStatusCode.OK, "Expected 200 on pause_all");
+
+            // clear_completed 仅移除已完成记录，保留本地文件
+            using (var r = await client.SendAsync(MakeReq(HttpMethod.Post, "/api/tasks/action", "{\"action\":\"clear_completed\"}")))
+                Assert(r.StatusCode == HttpStatusCode.OK, "Expected 200 on clear_completed");
+            Assert(!manager.ContainsTask(doneTask.Id), "Expected completed task removed by clear_completed");
+            Assert(File.Exists(doneFilePath), "Expected clear_completed to preserve local file on disk");
+
+            // delete with deleteFiles: true 删除任务及本地文件
+            var tempToDelete = manager.AddTask($"{server.BaseUrl}/files/del.bin", tmpDir, "del.bin", autoStart: false);
+            await File.WriteAllBytesAsync(tempToDelete.FullPath, [9, 8, 7]);
+            using (var r = await client.SendAsync(MakeReq(HttpMethod.Post, "/api/tasks/action", $"{{\"action\":\"delete\",\"taskId\":\"{tempToDelete.Id}\",\"deleteFiles\":true}}")))
+                Assert(r.StatusCode == HttpStatusCode.OK, "Expected 200 on delete");
+            Assert(!manager.ContainsTask(tempToDelete.Id), "Expected task removed after delete");
+            Assert(!File.Exists(tempToDelete.FullPath), "Expected local file deleted when deleteFiles=true");
         }
         finally
         {

@@ -30,7 +30,7 @@ public sealed class UpdateChecker
                 int plus = raw.IndexOf('+');
                 return (plus >= 0 ? raw[..plus] : raw).Trim();
             }
-            return "1.0.12.261225";
+            return "1.0.13.261225";
         }
     }
 
