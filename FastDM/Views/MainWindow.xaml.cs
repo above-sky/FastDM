@@ -36,10 +36,9 @@ public partial class MainWindow : Window
     ];
 
     private static readonly SolidColorBrush DarkDividerBrush = CreateFrozenBrush(26, 32, 46);
-    private static readonly SolidColorBrush LightAccentBrush = CreateFrozenBrush(25, 118, 210);
-    private static readonly SolidColorBrush DarkAccentBrush = CreateFrozenBrush(59, 130, 246);
-    private static readonly LinearGradientBrush LightAreaBrush = CreateFrozenAreaBrush(25, 118, 210);
-    private static readonly LinearGradientBrush DarkAreaBrush = CreateFrozenAreaBrush(59, 130, 246);
+    private static readonly SolidColorBrush ChartLabelBrush = CreateFrozenBrush(148, 163, 184);
+    private static readonly SolidColorBrush OscilloscopeAccentBrush = CreateFrozenBrush(56, 189, 248);
+    private static readonly LinearGradientBrush OscilloscopeAreaBrush = CreateFrozenAreaBrush(56, 189, 248);
     private static readonly DoubleCollection GridDashArray = CreateFrozenDashArray();
 
     private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
@@ -157,7 +156,22 @@ public partial class MainWindow : Window
             },
             isSiteBlocked: url => _manager.Settings.IsSiteBlocked(url),
             tasksProvider: () => BridgeServer.BuildTasksSnapshot(_manager),
-            onTaskAction: HandleBrowserTaskActionAsync);
+            onTaskAction: HandleBrowserTaskActionAsync,
+            iconProvider: (taskId, fileName) =>
+            {
+                if (!string.IsNullOrWhiteSpace(taskId))
+                {
+                    var match = _manager.SnapshotTasks()
+                        .FirstOrDefault(t => string.Equals(t.Id, taskId, StringComparison.Ordinal));
+                    if (match is not null)
+                    {
+                        return FileIconService.GetIconPngBytes(
+                            match.FileName,
+                            match.Status == DownloadStatus.Completed ? match.FullPath : null);
+                    }
+                }
+                return FileIconService.GetIconPngBytes(fileName, null);
+            });
 
         _trayIcon = new TrayIconService();
         _trayIcon.ShowWindowRequested += () => Dispatcher.BeginInvoke(RestoreFromTray);
@@ -936,10 +950,10 @@ public partial class MainWindow : Window
         SpeedChartInfoText.Text = $"最近 60 秒总下载速度趋势（峰值: {DownloadTaskItem.FormatBytes(peak)}/s）";
         SpeedChartCurrentText.Text = $"当前: {DownloadTaskItem.FormatBytes(currentSpeed)}/s";
 
-        var gridBrush = TryFindResource("ChartGridBrush") as Brush ?? Brushes.LightGray;
-        var labelBrush = TryFindResource("TextSecondaryBrush") as Brush ?? Brushes.Gray;
-        var accentBrush = ThemeManager.IsDarkMode ? DarkAccentBrush : LightAccentBrush;
-        var areaBrush = ThemeManager.IsDarkMode ? DarkAreaBrush : LightAreaBrush;
+        var gridBrush = TryFindResource("ChartGridBrush") as Brush ?? Brushes.DimGray;
+        var labelBrush = ChartLabelBrush;
+        var accentBrush = OscilloscopeAccentBrush;
+        var areaBrush = OscilloscopeAreaBrush;
 
         for (int i = 1; i <= 3; i++)
         {

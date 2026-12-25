@@ -2,6 +2,8 @@ using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
+using System.Windows.Media;
+using FastDM.Core;
 
 namespace FastDM.Models;
 
@@ -78,6 +80,7 @@ public sealed class DownloadTaskItem : INotifyPropertyChanged
             {
                 OnPropertyChanged(nameof(Category));
                 OnPropertyChanged(nameof(FileTypeTag));
+                OnPropertyChanged(nameof(FileIcon));
             }
         }
     }
@@ -155,6 +158,8 @@ public sealed class DownloadTaskItem : INotifyPropertyChanged
                 OnPropertyChanged(nameof(CanTogglePauseResume));
                 OnPropertyChanged(nameof(SpeedDisplay));
                 OnPropertyChanged(nameof(EtaDisplay));
+                if (value == DownloadStatus.Completed)
+                    OnPropertyChanged(nameof(FileIcon));
             }
         }
     }
@@ -236,6 +241,9 @@ public sealed class DownloadTaskItem : INotifyPropertyChanged
 
     [JsonIgnore]
     public bool CanTogglePauseResume => Status != DownloadStatus.Completed;
+
+    [JsonIgnore]
+    public ImageSource? FileIcon => FileIconService.GetIcon(FileName, Status == DownloadStatus.Completed ? FullPath : null);
 
     [JsonIgnore]
     public string FileTypeTag

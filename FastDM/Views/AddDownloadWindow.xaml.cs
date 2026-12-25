@@ -315,7 +315,7 @@ public partial class AddDownloadWindow : Window
 
     private void UpdateProgressView(DownloadTaskItem task)
     {
-        ProgressFileTagText.Text = task.FileTypeTag;
+        ProgressFileIcon.Source = task.FileIcon;
         ProgressFileNameText.Text = task.FileName;
         ProgressFileNameText.ToolTip = task.FileName;
 
@@ -369,6 +369,7 @@ public partial class AddDownloadWindow : Window
 
     private void UpdateCompletedView(DownloadTaskItem task)
     {
+        CompletedFileIcon.Source = task.FileIcon;
         CompletedFileNameText.Text = task.FileName;
         CompletedFileNameText.ToolTip = task.FileName;
         CompletedSizeText.Text = task.TotalSizeDisplay;

@@ -5,34 +5,83 @@
   <title>FastDM 下载管理</title>
   <style>
     :root {
-      --bg: #f5f7fa;
+      --bg: #dce2ea;
+      --toolbar-top: #f7f9fc;
+      --toolbar-bot: #e3e9f1;
+      --menubar: #f2f5f9;
       --surface: #ffffff;
-      --border: #e2e8f0;
-      --text: #1e293b;
-      --muted: #64748b;
-      --primary: #1976d2;
-      --primary-hover: #1565c0;
-      --primary-soft: #e8f1fb;
-      --success: #2e7d32;
-      --success-soft: #e8f5e9;
+      --surface-alt: #f4f7fb;
+      --border: #9fb0c4;
+      --border-subtle: #c5d0dd;
+      --text: #111827;
+      --muted: #4b596b;
+      --primary: #0f56b3;
+      --primary-hover: #0b4694;
+      --primary-soft: #d7e7fb;
+      --accent-border: #5c93d6;
+      --success: #15803d;
+      --success-soft: #dcfce7;
       --warning: #b45309;
       --warning-soft: #fef3c7;
       --danger: #c62828;
-      --danger-soft: #ffebee;
-      --neutral-soft: #eef2f6;
+      --danger-soft: #fee2e2;
+      --neutral-soft: #e4ebf4;
+      --btn-top: #fbfcfd;
+      --btn-bot: #e4eaf2;
+      --btn-border: #92a4b8;
+      --btn-hover-top: #eef5fe;
+      --btn-hover-bot: #d5e6fb;
+      --prog-bg: #d9e1eb;
+      --prog-border: #8fa2b8;
+    }
+
+    body.dark {
+      --bg: #12161c;
+      --toolbar-top: #242d3a;
+      --toolbar-bot: #1a212b;
+      --menubar: #1b222c;
+      --surface: #151b23;
+      --surface-alt: #1a222d;
+      --border: #3a485c;
+      --border-subtle: #2b3646;
+      --text: #e6edf5;
+      --muted: #95a5ba;
+      --primary: #388bff;
+      --primary-hover: #539cff;
+      --primary-soft: #1c3556;
+      --accent-border: #3a75c4;
+      --success: #4ade80;
+      --success-soft: #143322;
+      --warning: #fbbf24;
+      --warning-soft: #382b14;
+      --danger: #f87171;
+      --danger-soft: #3b1d24;
+      --neutral-soft: #232d3b;
+      --btn-top: #283342;
+      --btn-bot: #1e2733;
+      --btn-border: #44556b;
+      --btn-hover-top: #314157;
+      --btn-hover-bot: #253346;
+      --prog-bg: #0f141b;
+      --prog-border: #415168;
     }
 
     * { box-sizing: border-box; }
 
     body {
-      width: 410px;
+      width: 420px;
       margin: 0;
       padding: 0;
-      font-family: "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
-      font-size: 12.5px;
+      font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+      font-size: 12px;
       color: var(--text);
       background: var(--bg);
       overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: "Consolas", "Cascadia Mono", ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
     }
 
     .topbar {
@@ -40,8 +89,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 11px 14px 9px;
-      background: var(--surface);
+      padding: 8px 10px;
+      background: linear-gradient(180deg, var(--toolbar-top), var(--toolbar-bot));
       border-bottom: 1px solid var(--border);
     }
 
@@ -54,9 +103,9 @@
     }
 
     .brand-icon {
-      width: 24px;
-      height: 24px;
-      border-radius: 6px;
+      width: 22px;
+      height: 22px;
+      border-radius: 2px;
       flex-shrink: 0;
     }
 
@@ -66,7 +115,7 @@
     }
 
     .brand-title {
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 700;
       line-height: 1.2;
       color: var(--text);
@@ -77,7 +126,7 @@
       align-items: center;
       gap: 5px;
       margin-top: 2px;
-      font-size: 11px;
+      font-size: 10.5px;
       color: var(--muted);
       white-space: nowrap;
       overflow: hidden;
@@ -87,29 +136,34 @@
     .dot {
       width: 7px;
       height: 7px;
-      border-radius: 50%;
+      border-radius: 0;
       background: #94a3b8;
       flex-shrink: 0;
     }
-    .dot.ok { background: #22c55e; }
+    .dot.ok { background: #16a34a; }
     .dot.busy { background: var(--primary); }
-    .dot.err { background: #ef4444; }
+    .dot.err { background: #dc2626; }
 
     .top-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       flex-shrink: 0;
     }
 
     .btn {
-      border: 1px solid transparent;
-      border-radius: 6px;
+      border: 1px solid var(--btn-border);
+      border-radius: 2px;
       cursor: pointer;
       font-size: 11.5px;
       font-family: inherit;
-      padding: 5px 9px;
-      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      padding: 4px 8px;
+      color: var(--text);
+      background: linear-gradient(180deg, var(--btn-top), var(--btn-bot));
+    }
+    .btn:hover:not(:disabled) {
+      border-color: var(--accent-border);
+      background: linear-gradient(180deg, var(--btn-hover-top), var(--btn-hover-bot));
     }
     .btn:disabled {
       opacity: 0.45;
@@ -117,79 +171,72 @@
     }
     .btn-primary {
       background: var(--primary);
-      color: #fff;
+      border-color: var(--primary-hover);
+      color: #ffffff;
+      font-weight: 600;
     }
     .btn-primary:hover:not(:disabled) {
       background: var(--primary-hover);
-    }
-    .btn-ghost {
-      background: var(--neutral-soft);
-      color: var(--text);
-      border-color: var(--border);
-    }
-    .btn-ghost:hover:not(:disabled) {
-      background: #e2e8f0;
-    }
-    .btn-danger-soft {
-      background: var(--danger-soft);
-      color: var(--danger);
-    }
-    .btn-danger-soft:hover:not(:disabled) {
-      background: #ffcdd2;
+      border-color: var(--primary-hover);
     }
 
     .tabs {
       display: flex;
-      gap: 6px;
-      padding: 8px 14px 0;
-      background: var(--surface);
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 4px 10px 0;
+      background: var(--menubar);
       border-bottom: 1px solid var(--border);
+    }
+
+    .tab-group {
+      display: flex;
+      gap: 3px;
     }
 
     .tab-btn {
       position: relative;
-      border: none;
+      top: 1px;
+      border: 1px solid transparent;
+      border-bottom: none;
       background: transparent;
       color: var(--muted);
       font-family: inherit;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
-      padding: 6px 10px 9px;
+      padding: 5px 10px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      border-radius: 0;
     }
     .tab-btn.active {
+      background: var(--surface);
       color: var(--primary);
-    }
-    .tab-btn.active::after {
-      content: "";
-      position: absolute;
-      left: 8px;
-      right: 8px;
-      bottom: 0;
-      height: 2.5px;
-      border-radius: 2px 2px 0 0;
-      background: var(--primary);
+      border-color: var(--border);
+      border-top: 2px solid var(--primary);
     }
 
     .tab-pill {
       font-size: 10.5px;
       font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 999px;
+      padding: 0 5px;
+      border-radius: 1px;
+      border: 1px solid var(--border-subtle);
       background: var(--neutral-soft);
       color: var(--muted);
     }
     .tab-btn.active .tab-pill {
       background: var(--primary-soft);
+      border-color: var(--accent-border);
       color: var(--primary);
     }
 
     .panel {
       display: none;
-      padding: 10px 12px 12px;
+      padding: 8px 10px 10px;
+      background: var(--surface);
     }
     .panel.active {
       display: block;
@@ -198,16 +245,16 @@
     .toolbar {
       display: flex;
       align-items: center;
-      gap: 6px;
-      margin-bottom: 8px;
+      gap: 5px;
+      margin-bottom: 7px;
     }
 
     .search-input {
       flex: 1;
       min-width: 0;
-      padding: 5px 8px;
+      padding: 4px 7px;
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: 2px;
       font-size: 12px;
       background: var(--surface);
       color: var(--text);
@@ -220,66 +267,69 @@
     .filters {
       display: flex;
       align-items: center;
-      gap: 5px;
-      margin-bottom: 8px;
+      gap: 4px;
+      margin-bottom: 7px;
       flex-wrap: wrap;
     }
 
     .filter-chip {
-      border: 1px solid var(--border);
-      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-alt);
       color: var(--muted);
-      border-radius: 999px;
-      padding: 3px 9px;
+      border-radius: 1px;
+      padding: 2px 8px;
       font-size: 11px;
       font-family: inherit;
       cursor: pointer;
     }
+    .filter-chip:hover {
+      border-color: var(--accent-border);
+      color: var(--text);
+    }
     .filter-chip.active {
       background: var(--primary);
-      border-color: var(--primary);
-      color: #fff;
+      border-color: var(--primary-hover);
+      color: #ffffff;
       font-weight: 600;
     }
 
     .batch-actions {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       flex-shrink: 0;
     }
 
     .batch-btn {
-      padding: 4px 7px;
+      padding: 3px 7px;
       font-size: 11px;
     }
 
     .task-list {
-      max-height: 365px;
+      max-height: 368px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 6px;
       padding-right: 2px;
     }
 
     .task-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 9px 10px;
-      transition: border-color 0.15s ease;
+      background: var(--surface-alt);
+      border: 1px solid var(--border-subtle);
+      border-radius: 1px;
+      padding: 7px 8px;
     }
     .task-card:hover {
-      border-color: #cbd5e1;
+      border-color: var(--accent-border);
     }
 
     .task-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
+      gap: 6px;
+      margin-bottom: 5px;
     }
 
     .task-title-wrap {
@@ -290,18 +340,35 @@
       flex: 1;
     }
 
+    .file-icon-slot {
+      width: 16px;
+      height: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .file-icon-img {
+      width: 16px;
+      height: 16px;
+      display: block;
+      image-rendering: -webkit-optimize-contrast;
+    }
+
     .ext-tag {
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 700;
-      padding: 2px 5px;
-      border-radius: 4px;
+      padding: 1px 4px;
+      border-radius: 1px;
+      border: 1px solid var(--border-subtle);
       background: var(--neutral-soft);
-      color: #475569;
+      color: var(--text);
       flex-shrink: 0;
     }
 
     .task-name {
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
       color: var(--text);
       white-space: nowrap;
@@ -312,39 +379,59 @@
     .status-badge {
       font-size: 10.5px;
       font-weight: 600;
-      padding: 2px 7px;
-      border-radius: 999px;
+      padding: 1px 6px;
+      border-radius: 1px;
+      border: 1px solid var(--border-subtle);
       flex-shrink: 0;
       background: var(--neutral-soft);
-      color: #475569;
+      color: var(--muted);
     }
-    .status-badge.downloading { background: var(--primary-soft); color: var(--primary); }
-    .status-badge.queued { background: var(--warning-soft); color: var(--warning); }
-    .status-badge.completed { background: var(--success-soft); color: var(--success); }
-    .status-badge.error { background: var(--danger-soft); color: var(--danger); }
-    .status-badge.paused { background: var(--neutral-soft); color: #475569; }
+    .status-badge.downloading { background: var(--primary-soft); border-color: var(--accent-border); color: var(--primary); }
+    .status-badge.queued { background: var(--warning-soft); border-color: var(--warning); color: var(--warning); }
+    .status-badge.completed { background: var(--success-soft); border-color: var(--success); color: var(--success); }
+    .status-badge.error { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+    .status-badge.paused { background: var(--neutral-soft); border-color: var(--border-subtle); color: var(--muted); }
 
     .progress-track {
-      height: 5px;
-      border-radius: 999px;
-      background: #e2e8f0;
+      position: relative;
+      height: 13px;
+      border-radius: 1px;
+      background: var(--prog-bg);
+      border: 1px solid var(--prog-border);
       overflow: hidden;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
     }
 
     .progress-fill {
       height: 100%;
-      border-radius: 999px;
       background: var(--primary);
-      transition: width 0.2s ease;
+      transition: width 0.2s linear;
     }
-    .progress-fill.completed { background: #22c55e; }
-    .progress-fill.paused { background: #94a3b8; }
-    .progress-fill.error { background: #ef4444; }
-    .progress-fill.queued { background: #f59e0b; }
+    .progress-fill.completed { background: #16a34a; }
+    .progress-fill.paused { background: #64748b; }
+    .progress-fill.error { background: #dc2626; }
+    .progress-fill.queued { background: #d97706; }
     .progress-fill.indeterminate {
-      width: 45% !important;
+      width: 42% !important;
       animation: indeterminate-slide 1.2s infinite ease-in-out;
+    }
+
+    .progress-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text);
+      text-shadow: 0 0 2px var(--surface);
+      pointer-events: none;
+    }
+    body.dark .progress-label,
+    .progress-track.completed .progress-label {
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
     }
 
     @keyframes indeterminate-slide {
@@ -356,10 +443,10 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
       font-size: 11px;
       color: var(--muted);
-      margin-bottom: 7px;
+      margin-bottom: 6px;
     }
 
     .meta-left, .meta-right {
@@ -379,44 +466,40 @@
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 5px;
+      gap: 4px;
       flex-wrap: wrap;
     }
 
     .act-btn {
-      border: 1px solid var(--border);
-      background: #f8fafc;
+      border: 1px solid var(--btn-border);
+      background: linear-gradient(180deg, var(--btn-top), var(--btn-bot));
       color: var(--text);
-      border-radius: 5px;
-      padding: 3px 8px;
+      border-radius: 2px;
+      padding: 2px 7px;
       font-size: 11px;
       font-family: inherit;
       cursor: pointer;
     }
     .act-btn:hover:not(:disabled) {
-      background: #edf2f7;
-      border-color: #cbd5e1;
+      border-color: var(--accent-border);
+      background: linear-gradient(180deg, var(--btn-hover-top), var(--btn-hover-bot));
     }
     .act-btn:disabled {
       opacity: 0.45;
       cursor: not-allowed;
     }
     .act-btn.primary {
-      background: var(--primary-soft);
-      border-color: #bfdbfe;
-      color: var(--primary);
+      background: var(--primary);
+      border-color: var(--primary-hover);
+      color: #ffffff;
       font-weight: 600;
     }
     .act-btn.primary:hover:not(:disabled) {
-      background: #dbeafe;
+      background: var(--primary-hover);
     }
     .act-btn.danger {
       color: var(--danger);
-      border-color: #fecaca;
-      background: #fff5f5;
-    }
-    .act-btn.danger:hover:not(:disabled) {
-      background: #fee2e2;
+      border-color: var(--danger);
     }
 
     .delete-confirm {
@@ -425,7 +508,6 @@
       justify-content: space-between;
       gap: 6px;
       width: 100%;
-      padding-top: 2px;
     }
     .delete-confirm-label {
       font-size: 11px;
@@ -434,60 +516,62 @@
     }
     .delete-confirm-btns {
       display: flex;
-      gap: 5px;
+      gap: 4px;
     }
 
     .empty-state {
-      background: var(--surface);
-      border: 1px dashed var(--border);
-      border-radius: 8px;
-      padding: 26px 16px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border-subtle);
+      border-radius: 1px;
+      padding: 24px 14px;
       text-align: center;
       color: var(--muted);
     }
     .empty-title {
-      font-size: 13px;
-      font-weight: 600;
+      font-size: 12.5px;
+      font-weight: 700;
       color: var(--text);
-      margin-bottom: 5px;
+      margin-bottom: 4px;
     }
     .empty-desc {
       font-size: 11.5px;
       line-height: 1.5;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .empty-actions {
       display: flex;
       justify-content: center;
-      gap: 8px;
+      gap: 6px;
     }
 
     /* 设置页样式 */
     .settings-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 11px 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border-subtle);
+      border-radius: 1px;
+      padding: 10px;
     }
 
     .status-banner {
-      padding: 7px 10px;
-      border-radius: 6px;
-      margin-bottom: 8px;
+      padding: 6px 8px;
+      border-radius: 1px;
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 7px;
       font-size: 11.5px;
-      background: #eceff1;
-      color: #455a64;
+      background: var(--neutral-soft);
+      color: var(--muted);
     }
-    .status-banner.ok { background: var(--success-soft); color: var(--success); }
-    .status-banner.err { background: var(--danger-soft); color: var(--danger); }
+    .status-banner.ok { background: var(--success-soft); border-color: var(--success); color: var(--success); }
+    .status-banner.err { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
 
     .desktop-sync {
-      padding: 7px 10px;
-      border-radius: 6px;
-      margin-bottom: 10px;
-      font-size: 11.5px;
+      padding: 6px 8px;
+      border-radius: 1px;
+      border: 1px solid var(--accent-border);
+      margin-bottom: 9px;
+      font-size: 11px;
       background: var(--primary-soft);
-      color: #1565c0;
+      color: var(--primary);
       line-height: 1.45;
     }
 
@@ -495,53 +579,57 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 9px;
+      margin-bottom: 8px;
       gap: 8px;
     }
     .field {
-      margin-bottom: 8px;
+      margin-bottom: 7px;
     }
     .field label {
       display: block;
       font-size: 11.5px;
-      color: #475569;
+      color: var(--muted);
       margin-bottom: 3px;
     }
     input[type="number"] {
-      width: 96px;
-      padding: 4px 6px;
-      border: 1px solid #cbd5e1;
-      border-radius: 5px;
+      width: 92px;
+      padding: 3px 6px;
+      border: 1px solid var(--border);
+      border-radius: 2px;
       font-size: 12px;
+      background: var(--surface);
+      color: var(--text);
     }
     input[type="text"] {
       width: 100%;
-      padding: 5px 7px;
-      border: 1px solid #cbd5e1;
-      border-radius: 5px;
+      padding: 4px 6px;
+      border: 1px solid var(--border);
+      border-radius: 2px;
       font-size: 12px;
+      background: var(--surface);
+      color: var(--text);
     }
     details {
-      margin-top: 8px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 8px;
-      background: #f8fafc;
+      margin-top: 7px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 1px;
+      padding: 7px;
+      background: var(--surface);
     }
     summary {
       cursor: pointer;
       font-weight: 600;
       color: var(--primary);
-      font-size: 12px;
+      font-size: 11.5px;
     }
     .settings-actions {
       display: flex;
-      gap: 8px;
-      margin-top: 10px;
+      gap: 6px;
+      margin-top: 9px;
     }
     .settings-actions .btn {
       flex: 1;
-      padding: 7px 10px;
+      padding: 6px 8px;
       font-size: 12px;
     }
     .tip {
@@ -554,21 +642,22 @@
     .toast {
       position: fixed;
       left: 50%;
-      bottom: 10px;
+      bottom: 8px;
       transform: translateX(-50%);
-      background: rgba(30, 41, 59, 0.94);
-      color: #fff;
+      background: #111827;
+      color: #ffffff;
+      border: 1px solid var(--accent-border);
       font-size: 11.5px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
-      max-width: 360px;
+      padding: 5px 10px;
+      border-radius: 2px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      max-width: 380px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 0.18s ease;
+      transition: opacity 0.15s ease;
       z-index: 20;
     }
     .toast.show {
@@ -581,8 +670,8 @@
     <div class="brand">
       <img class="brand-icon" src="icon48.png" alt="FastDM" />
       <div class="brand-text">
-        <div class="brand-title">FastDM</div>
-        <div class="conn-line">
+        <div class="brand-title">FastDM 浏览器接管</div>
+        <div class="conn-line mono">
           <span id="connDot" class="dot"></span>
           <span id="connSummary">正在连接 FastDM...</span>
         </div>
@@ -590,35 +679,38 @@
     </div>
     <div class="top-actions">
       <button id="newDownloadBtn" class="btn btn-primary" title="打开桌面端新建下载窗口">+ 新建</button>
-      <button id="openMainBtn" class="btn btn-ghost" title="唤醒 FastDM 主界面">主界面</button>
+      <button id="openMainBtn" class="btn" title="唤醒 FastDM 主界面">主界面</button>
+      <button id="themeToggleBtn" class="btn" title="切换浅色钢灰 / 深色枪灰皮肤">深色</button>
     </div>
   </div>
 
   <div class="tabs">
-    <button id="tabTasksBtn" class="tab-btn active" type="button">
-      <span>下载列表</span>
-      <span id="tasksCountPill" class="tab-pill">0</span>
-    </button>
-    <button id="tabSettingsBtn" class="tab-btn" type="button">
-      <span>接管设置</span>
-    </button>
+    <div class="tab-group">
+      <button id="tabTasksBtn" class="tab-btn active" type="button">
+        <span>下载列表</span>
+        <span id="tasksCountPill" class="tab-pill mono">0</span>
+      </button>
+      <button id="tabSettingsBtn" class="tab-btn" type="button">
+        <span>接管设置</span>
+      </button>
+    </div>
   </div>
 
   <div id="tasksPanel" class="panel active">
     <div class="toolbar">
-      <input id="searchInput" class="search-input" type="search" placeholder="搜索文件名或域名..." />
+      <input id="searchInput" class="search-input" type="search" placeholder="过滤文件名或域名..." />
       <div class="batch-actions">
-        <button id="pauseAllBtn" class="btn btn-ghost batch-btn" style="display:none;" title="暂停所有活跃任务">全暂停</button>
-        <button id="resumeAllBtn" class="btn btn-ghost batch-btn" style="display:none;" title="继续所有暂停或失败任务">全继续</button>
-        <button id="clearCompletedBtn" class="btn btn-ghost batch-btn" style="display:none;" title="仅清空已完成记录，不删除本地文件">清完成</button>
+        <button id="pauseAllBtn" class="btn batch-btn" style="display:none;" title="暂停所有活跃任务">全暂停</button>
+        <button id="resumeAllBtn" class="btn batch-btn" style="display:none;" title="继续所有暂停或失败任务">全继续</button>
+        <button id="clearCompletedBtn" class="btn batch-btn" style="display:none;" title="仅清空已完成记录，不删除本地文件">清完成</button>
       </div>
     </div>
 
     <div class="filters">
-      <button class="filter-chip active" data-filter="all" type="button">全部 <span id="cntAll">0</span></button>
-      <button class="filter-chip" data-filter="active" type="button">下载中 <span id="cntActive">0</span></button>
-      <button class="filter-chip" data-filter="completed" type="button">已完成 <span id="cntCompleted">0</span></button>
-      <button class="filter-chip" data-filter="paused" type="button">暂停/失败 <span id="cntPaused">0</span></button>
+      <button class="filter-chip active" data-filter="all" type="button">全部 <span id="cntAll" class="mono">0</span></button>
+      <button class="filter-chip" data-filter="active" type="button">下载中 <span id="cntActive" class="mono">0</span></button>
+      <button class="filter-chip" data-filter="completed" type="button">已完成 <span id="cntCompleted" class="mono">0</span></button>
+      <button class="filter-chip" data-filter="paused" type="button">暂停/失败 <span id="cntPaused" class="mono">0</span></button>
     </div>
 
     <div id="taskList" class="task-list"></div>
@@ -646,17 +738,17 @@
 
       <div class="row">
         <label for="bridgePort">本地监听端口</label>
-        <input id="bridgePort" type="number" min="1" max="65535" />
+        <input id="bridgePort" class="mono" type="number" min="1" max="65535" />
       </div>
 
       <div class="field">
         <label for="bridgeToken">配对 Token（可选，与 FastDM 设置一致）</label>
-        <input id="bridgeToken" type="text" placeholder="留空表示未启用 Token 校验" />
+        <input id="bridgeToken" class="mono" type="text" placeholder="留空表示未启用 Token 校验" />
       </div>
 
       <div class="row">
         <label for="minSizeMb">最小接管大小 (MB)</label>
-        <input id="minSizeMb" type="number" min="0" step="1" />
+        <input id="minSizeMb" class="mono" type="number" min="0" step="1" />
       </div>
 
       <details>
@@ -679,7 +771,7 @@
 
       <div class="settings-actions">
         <button id="saveBtn" class="btn btn-primary" type="button">保存设置</button>
-        <button id="pingBtn" class="btn btn-ghost" type="button">检测并同步</button>
+        <button id="pingBtn" class="btn" type="button">检测并同步</button>
       </div>
 
       <div class="tip">提示：<b>屏蔽网站列表</b>与<b>临时绕过接管快捷键</b>已统一在桌面端 <b>FastDM → 设置 → 浏览器接管与常规</b> 中管理。</div>

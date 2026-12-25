@@ -2,6 +2,7 @@ const DEFAULT_SETTINGS = {
   enabled: true,
   showBadge: true,
   closeAfterOpen: true,
+  darkMode: false,
   bridgePort: 16888,
   bridgeToken: "",
   minSizeMb: 0,
@@ -14,12 +15,15 @@ const DEFAULT_SETTINGS = {
 
 const ACTIVE_STATUSES = new Set(["Downloading", "Connecting", "Reconnecting", "Queued"]);
 const PAUSED_STATUSES = new Set(["Paused", "Error"]);
+const PER_FILE_ICON_EXTS = new Set(["exe", "msi", "ico", "lnk", "scr", "cpl"]);
+const iconUrlCache = new Map();
 
 const state = {
   port: DEFAULT_SETTINGS.bridgePort,
   token: "",
   showBadge: true,
   closeAfterOpen: true,
+  darkMode: false,
   activeTab: "tasks",
   filter: "all",
   search: "",
@@ -46,6 +50,7 @@ const connDot = document.getElementById("connDot");
 const connSummary = document.getElementById("connSummary");
 const newDownloadBtn = document.getElementById("newDownloadBtn");
 const openMainBtn = document.getElementById("openMainBtn");
+const themeToggleBtn = document.getElementById("themeToggleBtn");
 const tabTasksBtn = document.getElementById("tabTasksBtn");
 const tabSettingsBtn = document.getElementById("tabSettingsBtn");
 const tasksCountPill = document.getElementById("tasksCountPill");
@@ -136,6 +141,57 @@ function getFileTypeTag(fileName) {
   const ext = name.slice(dot + 1).toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!ext) return "FILE";
   return ext.length > 4 ? ext.slice(0, 4) : ext;
+}
+
+function getIconCacheKey(task) {
+  const name = String(task.fileName || "");
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : "bin";
+  if (task.status === "Completed" && task.fileExists !== false && PER_FILE_ICON_EXTS.has(ext)) {
+    return `task:${task.id}`;
+  }
+  return `ext:${ext}`;
+}
+
+function ensureTaskIconLoaded(task, cacheKey) {
+  if (iconUrlCache.has(cacheKey)) return;
+  iconUrlCache.set(cacheKey, "pending");
+
+  const params = new URLSearchParams();
+  if (task.id) params.set("taskId", task.id);
+  if (task.fileName) params.set("fileName", task.fileName);
+
+  const headers = {};
+  if (state.token) headers["X-FastDM-Token"] = state.token;
+
+  fetch(`http://127.0.0.1:${state.port}/api/icon?${params.toString()}`, { headers })
+    .then((resp) => (resp.ok ? resp.blob() : null))
+    .then((blob) => {
+      if (!blob || blob.size === 0) {
+        iconUrlCache.set(cacheKey, "failed");
+        return;
+      }
+      const objectUrl = URL.createObjectURL(blob);
+      iconUrlCache.set(cacheKey, objectUrl);
+      const slots = taskListEl.querySelectorAll(`[data-icon-key="${CSS.escape(cacheKey)}"]`);
+      for (const slot of slots) {
+        const img = document.createElement("img");
+        img.className = "file-icon-img";
+        img.src = objectUrl;
+        img.alt = "";
+        slot.replaceChildren(img);
+      }
+    })
+    .catch(() => {
+      iconUrlCache.set(cacheKey, "failed");
+    });
+}
+
+function applyThemeUi() {
+  document.body.classList.toggle("dark", state.darkMode);
+  if (themeToggleBtn) {
+    themeToggleBtn.textContent = state.darkMode ? "浅色" : "深色";
+  }
 }
 
 function getStatusClass(status) {
@@ -278,9 +334,24 @@ function buildTaskCard(task) {
   const titleWrap = document.createElement("div");
   titleWrap.className = "task-title-wrap";
 
-  const extTag = document.createElement("span");
-  extTag.className = "ext-tag";
-  extTag.textContent = getFileTypeTag(task.fileName);
+  const iconKey = getIconCacheKey(task);
+  const iconSlot = document.createElement("span");
+  iconSlot.className = "file-icon-slot";
+  iconSlot.dataset.iconKey = iconKey;
+  const cachedIconUrl = iconUrlCache.get(iconKey);
+  if (cachedIconUrl && cachedIconUrl !== "pending" && cachedIconUrl !== "failed") {
+    const img = document.createElement("img");
+    img.className = "file-icon-img";
+    img.src = cachedIconUrl;
+    img.alt = "";
+    iconSlot.appendChild(img);
+  } else {
+    const extTag = document.createElement("span");
+    extTag.className = "ext-tag mono";
+    extTag.textContent = getFileTypeTag(task.fileName);
+    iconSlot.appendChild(extTag);
+    if (state.connected) ensureTaskIconLoaded(task, iconKey);
+  }
 
   const nameEl = document.createElement("span");
   nameEl.className = "task-name";
@@ -288,7 +359,7 @@ function buildTaskCard(task) {
   const host = getHostFromUrl(task.url);
   nameEl.title = host ? `${task.fileName}\n${task.url}` : String(task.fileName || "");
 
-  titleWrap.appendChild(extTag);
+  titleWrap.appendChild(iconSlot);
   titleWrap.appendChild(nameEl);
 
   const badge = document.createElement("span");
@@ -300,9 +371,9 @@ function buildTaskCard(task) {
   head.appendChild(badge);
   card.appendChild(head);
 
-  // Progress bar
+  // Progress bar (IDM 风格实心硬边条 + 居中百分比)
   const track = document.createElement("div");
-  track.className = "progress-track";
+  track.className = `progress-track ${task.status === "Completed" ? "completed" : ""}`;
   const fill = document.createElement("div");
   fill.className = `progress-fill ${statusClass}`;
   const hasKnownSize = Number(task.totalSize) > 0;
@@ -312,12 +383,18 @@ function buildTaskCard(task) {
   } else {
     fill.style.width = `${task.status === "Completed" ? 100 : pct}%`;
   }
+  const pctLabel = document.createElement("div");
+  pctLabel.className = "progress-label mono";
+  pctLabel.textContent = task.status === "Completed"
+    ? "100%"
+    : (hasKnownSize ? `${pct.toFixed(1)}%` : formatBytes(task.downloadedBytes));
   track.appendChild(fill);
+  track.appendChild(pctLabel);
   card.appendChild(track);
 
   // Meta row
   const meta = document.createElement("div");
-  meta.className = "task-meta";
+  meta.className = "task-meta mono";
   const metaLeft = document.createElement("span");
   metaLeft.className = "meta-left";
   const metaRight = document.createElement("span");
@@ -710,6 +787,11 @@ tabSettingsBtn.addEventListener("click", () => switchTab("settings"));
 
 newDownloadBtn.addEventListener("click", () => void runGlobalAction("new_download"));
 openMainBtn.addEventListener("click", () => void runGlobalAction("open_main"));
+themeToggleBtn.addEventListener("click", async () => {
+  state.darkMode = !state.darkMode;
+  applyThemeUi();
+  await chrome.storage.local.set({ darkMode: state.darkMode });
+});
 
 pauseAllBtn.addEventListener("click", () => void runGlobalAction("pause_all", "已暂停所有下载任务"));
 resumeAllBtn.addEventListener("click", () => void runGlobalAction("resume_all", "已继续所有暂停/失败任务"));
@@ -765,6 +847,11 @@ pingBtn.addEventListener("click", async () => {
 
 window.addEventListener("unload", () => {
   stopPolling();
+  for (const val of iconUrlCache.values()) {
+    if (typeof val === "string" && val.startsWith("blob:")) {
+      URL.revokeObjectURL(val);
+    }
+  }
 });
 
 async function init() {
@@ -773,6 +860,8 @@ async function init() {
   state.token = String(stored.bridgeToken || "").trim();
   state.showBadge = stored.showBadge !== false;
   state.closeAfterOpen = stored.closeAfterOpen !== false;
+  state.darkMode = Boolean(stored.darkMode);
+  applyThemeUi();
 
   enabledEl.checked = Boolean(stored.enabled);
   showBadgeEl.checked = state.showBadge;

@@ -32,6 +32,7 @@ public sealed class BridgeServer : IDisposable
     private readonly Func<string, bool>? _isSiteBlocked;
     private readonly Func<object>? _tasksProvider;
     private readonly Func<BrowserTaskActionRequest, Task<BridgeActionResult>>? _onTaskAction;
+    private readonly Func<string?, string?, byte[]?>? _iconProvider;
     private readonly int _maxRequestBodyBytes;
     private HttpListener? _listener;
     private CancellationTokenSource? _cts;
@@ -48,7 +49,8 @@ public sealed class BridgeServer : IDisposable
         Func<string, bool>? isSiteBlocked = null,
         int maxRequestBodyBytes = DefaultMaxRequestBodyBytes,
         Func<object>? tasksProvider = null,
-        Func<BrowserTaskActionRequest, Task<BridgeActionResult>>? onTaskAction = null)
+        Func<BrowserTaskActionRequest, Task<BridgeActionResult>>? onTaskAction = null,
+        Func<string?, string?, byte[]?>? iconProvider = null)
     {
         _onDownload = onDownload;
         _onPing = onPing;
@@ -57,6 +59,7 @@ public sealed class BridgeServer : IDisposable
         _isSiteBlocked = isSiteBlocked;
         _tasksProvider = tasksProvider;
         _onTaskAction = onTaskAction;
+        _iconProvider = iconProvider;
         _maxRequestBodyBytes = Math.Max(1024, maxRequestBodyBytes);
     }
 
@@ -183,6 +186,27 @@ public sealed class BridgeServer : IDisposable
             {
                 var cfg = _configProvider?.Invoke() ?? new { blockedSites = Array.Empty<string>(), bypassKey = "Alt" };
                 await WriteJsonAsync(resp, 200, new { ok = true, config = cfg });
+                return;
+            }
+
+            if (req.HttpMethod == "GET" && path == "/api/icon")
+            {
+                var taskId = req.QueryString["taskId"];
+                var fileName = req.QueryString["fileName"] ?? req.QueryString["ext"];
+                var png = _iconProvider?.Invoke(taskId, fileName)
+                          ?? FileIconService.GetIconPngBytes(fileName, null);
+                if (png is null || png.Length == 0)
+                {
+                    await WriteJsonAsync(resp, 404, new { ok = false, error = "未找到文件图标" });
+                    return;
+                }
+
+                resp.StatusCode = 200;
+                resp.ContentType = "image/png";
+                resp.Headers["Cache-Control"] = "public, max-age=3600";
+                resp.ContentLength64 = png.Length;
+                await resp.OutputStream.WriteAsync(png);
+                resp.Close();
                 return;
             }
 

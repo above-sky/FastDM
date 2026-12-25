@@ -3,13 +3,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="新建下载任务"
         Icon="pack://application:,,,/Assets/app.ico"
-        Width="580"
-        MinWidth="480"
+        Width="560"
+        MinWidth="470"
         SizeToContent="Height"
         MaxHeight="720"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
         PreviewKeyDown="Window_PreviewKeyDown"
+        SnapsToDevicePixels="True"
         Background="{DynamicResource WindowBgBrush}"
         Foreground="{DynamicResource TextPrimaryBrush}">
 
@@ -17,19 +18,19 @@
         <TaskbarItemInfo x:Name="DialogTaskbarProgress" ProgressState="None" ProgressValue="0"/>
     </Window.TaskbarItemInfo>
 
-    <DockPanel Margin="16">
+    <DockPanel Margin="10">
         <!-- 底部操作栏：按阶段切换（新建 / 下载进度 / 下载完成） -->
-        <Grid DockPanel.Dock="Bottom" Margin="0,14,0,0">
+        <Grid DockPanel.Dock="Bottom" Margin="0,10,0,0">
             <!-- 阶段 1：新建配置按钮 -->
             <StackPanel x:Name="InputButtonsPanel" Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="ConfirmDownloadBtn" Content="确定下载" Style="{StaticResource PrimaryButtonStyle}" Width="96" IsDefault="True" Click="Ok_Click"/>
-                <Button Content="取消" Style="{StaticResource ToolbarButtonStyle}" Width="80" Margin="0" Click="CancelInput_Click"/>
+                <Button x:Name="ConfirmDownloadBtn" Content="开始下载" Style="{StaticResource PrimaryButtonStyle}" Width="92" IsDefault="True" Click="Ok_Click"/>
+                <Button Content="取消" Style="{StaticResource ToolbarButtonStyle}" Width="76" Margin="0" Click="CancelInput_Click"/>
             </StackPanel>
 
             <!-- 阶段 2：下载进度按钮 -->
             <DockPanel x:Name="ProgressButtonsPanel" Visibility="Collapsed" LastChildFill="False">
                 <Button DockPanel.Dock="Left"
-                        Content="后台继续"
+                        Content="后台隐藏"
                         Style="{StaticResource ToolbarButtonStyle}"
                         Margin="0"
                         ToolTip="关闭此窗口并在后台继续下载（等同于右上角关闭）"
@@ -39,7 +40,7 @@
                     <Button x:Name="PauseResumeBtn"
                             Content="暂停"
                             Style="{StaticResource PrimaryButtonStyle}"
-                            Width="88"
+                            Width="84"
                             Click="PauseResume_Click"/>
                     <Button Content="停止并关闭"
                             Style="{StaticResource ToolbarButtonStyle}"
@@ -49,7 +50,7 @@
                 </StackPanel>
             </DockPanel>
 
-            <!-- 阶段 3：下载完成按钮（参照 IDM 下载完成弹窗） -->
+            <!-- 阶段 3：下载完成按钮（IDM 硬朗风格） -->
             <DockPanel x:Name="CompletedButtonsPanel" Visibility="Collapsed" LastChildFill="False">
                 <Button DockPanel.Dock="Left"
                         Content="校验哈希"
@@ -62,27 +63,27 @@
                     <Button x:Name="OpenFileBtn"
                             Content="打开文件"
                             Style="{StaticResource PrimaryButtonStyle}"
-                            Padding="14,6"
+                            Padding="14,5"
                             Click="OpenFile_Click"/>
                     <Button Content="打开所在文件夹"
                             Style="{StaticResource ToolbarButtonStyle}"
-                            Padding="12,6"
+                            Padding="12,5"
                             Click="OpenFolder_Click"/>
                     <Button Content="关闭"
                             Style="{StaticResource ToolbarButtonStyle}"
-                            Width="74"
+                            Width="72"
                             Margin="0"
                             Click="CloseCompleted_Click"/>
                 </StackPanel>
             </DockPanel>
         </Grid>
 
-        <!-- 主内容卡片 -->
+        <!-- 主内容硬朗边框容器 -->
         <Border Background="{DynamicResource CardBgBrush}"
-                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderBrush="{DynamicResource BorderStrongBrush}"
                 BorderThickness="1"
-                CornerRadius="8"
-                Padding="14">
+                CornerRadius="2"
+                Padding="12">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <Grid>
                     <!-- 阶段 1：新建下载配置表单 -->
@@ -94,140 +95,134 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="84"/>
+                            <ColumnDefinition Width="78"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="下载地址：" VerticalAlignment="Center" Margin="0,6"/>
-                        <TextBox x:Name="UrlBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6"/>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="下载地址：" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5"/>
+                        <TextBox x:Name="UrlBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" FontFamily="Consolas, Microsoft YaHei UI" Margin="0,5"/>
 
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="文件名：" VerticalAlignment="Center" Margin="0,6"/>
-                        <TextBox x:Name="FileNameBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6" ToolTip="留空将自动从响应头或重定向 URL 识别"/>
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="文件名：" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5"/>
+                        <TextBox x:Name="FileNameBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,5" ToolTip="留空将自动从响应头或重定向 URL 识别"/>
 
-                        <TextBlock Grid.Row="2" Grid.Column="0" Text="保存目录：" VerticalAlignment="Center" Margin="0,6"/>
-                        <TextBox x:Name="SaveDirBox" Grid.Row="2" Grid.Column="1" Margin="0,6,8,6"/>
-                        <Button Grid.Row="2" Grid.Column="2" Content="浏览..." Style="{StaticResource ToolbarButtonStyle}" Margin="0,6" Click="BrowseDir_Click"/>
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="保存目录：" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5"/>
+                        <TextBox x:Name="SaveDirBox" Grid.Row="2" Grid.Column="1" Margin="0,5,6,5"/>
+                        <Button Grid.Row="2" Grid.Column="2" Content="浏览..." Style="{StaticResource ToolbarButtonStyle}" Margin="0,5" Click="BrowseDir_Click"/>
 
-                        <TextBlock Grid.Row="3" Grid.Column="0" Text="线程数量：" VerticalAlignment="Center" Margin="0,6"/>
-                        <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,6">
-                            <TextBox x:Name="ThreadsBox" Width="72"/>
-                            <CheckBox x:Name="StartNowCheck" Content="添加后立即开始下载" IsChecked="True" VerticalAlignment="Center" Margin="20,0,0,0"/>
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="并发线程：" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5"/>
+                        <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,5">
+                            <TextBox x:Name="ThreadsBox" Width="72" FontFamily="Consolas"/>
+                            <CheckBox x:Name="StartNowCheck" Content="添加后立即开始下载" IsChecked="True" VerticalAlignment="Center" Margin="16,0,0,0"/>
                         </StackPanel>
                     </Grid>
 
                     <!-- 阶段 2：IDM 风格实时下载进度视图 -->
                     <StackPanel x:Name="ProgressPanel" Visibility="Collapsed">
-                        <!-- 文件名与状态胶囊 -->
-                        <DockPanel Margin="0,0,0,10">
+                        <!-- 文件真实图标 + 文件名 + 硬边状态标签 -->
+                        <DockPanel Margin="0,0,0,8">
                             <Border x:Name="ProgressStatusPill"
                                     DockPanel.Dock="Right"
-                                    CornerRadius="10"
-                                    Padding="9,3"
+                                    CornerRadius="1"
+                                    BorderThickness="1"
+                                    BorderBrush="{DynamicResource AccentBorderBrush}"
+                                    Padding="7,2"
                                     VerticalAlignment="Center"
                                     Background="{DynamicResource PrimarySoftBrush}">
                                 <TextBlock x:Name="ProgressStatusText"
                                            Text="连接中..."
-                                           FontSize="11.5"
+                                           FontSize="11"
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource PrimaryBrush}"/>
                             </Border>
 
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                                <Border Background="{DynamicResource PrimarySoftBrush}"
-                                        CornerRadius="5"
-                                        Width="38" Height="26"
-                                        Margin="0,0,10,0">
-                                    <TextBlock x:Name="ProgressFileTagText"
-                                               Text="FILE"
-                                               FontSize="10"
-                                               FontWeight="Bold"
-                                               Foreground="{DynamicResource PrimaryBrush}"
-                                               HorizontalAlignment="Center"
-                                               VerticalAlignment="Center"/>
-                                </Border>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                <Image x:Name="ProgressFileIcon"
+                                       Width="16" Height="16"
+                                       Margin="0,0,7,0"
+                                       VerticalAlignment="Center"
+                                       RenderOptions.BitmapScalingMode="HighQuality"/>
                                 <TextBlock x:Name="ProgressFileNameText"
                                            Text="正在获取文件信息..."
-                                           FontSize="14"
+                                           FontSize="13"
                                            FontWeight="SemiBold"
                                            TextTrimming="CharacterEllipsis"
-                                           MaxWidth="340"
+                                           MaxWidth="360"
                                            VerticalAlignment="Center"/>
                             </StackPanel>
                         </DockPanel>
 
-                        <!-- IDM 风格结构化传输信息 -->
+                        <!-- IDM 结构化等宽信息表 -->
                         <Border Background="{DynamicResource CardAltBgBrush}"
                                 BorderBrush="{DynamicResource BorderSubtleBrush}"
                                 BorderThickness="1"
-                                CornerRadius="6"
-                                Padding="10,8"
-                                Margin="0,0,0,12">
+                                CornerRadius="1"
+                                Padding="9,7"
+                                Margin="0,0,0,10">
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="72"/>
+                                    <ColumnDefinition Width="68"/>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="72"/>
-                                    <ColumnDefinition Width="125"/>
+                                    <ColumnDefinition Width="68"/>
+                                    <ColumnDefinition Width="120"/>
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="下载地址：" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
-                                <TextBlock x:Name="ProgressUrlText" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="3" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,2"/>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="下载地址：" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
+                                <TextBlock x:Name="ProgressUrlText" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="3" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="0,2"/>
 
-                                <TextBlock Grid.Row="1" Grid.Column="0" Text="保存路径：" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
-                                <TextBlock x:Name="ProgressPathText" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,2"/>
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="保存路径：" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
+                                <TextBlock x:Name="ProgressPathText" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="0,2"/>
 
-                                <TextBlock Grid.Row="2" Grid.Column="0" Text="文件大小：" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
-                                <TextBlock x:Name="ProgressSizeText" Grid.Row="2" Grid.Column="1" FontSize="12" FontWeight="SemiBold" Margin="0,2"/>
-                                <TextBlock Grid.Row="2" Grid.Column="2" Text="断点续传：" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="8,2,0,2"/>
-                                <TextBlock x:Name="ProgressResumeText" Grid.Row="2" Grid.Column="3" FontSize="12" Margin="0,2"/>
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="文件大小：" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
+                                <TextBlock x:Name="ProgressSizeText" Grid.Row="2" Grid.Column="1" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" FontWeight="SemiBold" Margin="0,2"/>
+                                <TextBlock Grid.Row="2" Grid.Column="2" Text="断点续传：" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="6,2,0,2"/>
+                                <TextBlock x:Name="ProgressResumeText" Grid.Row="2" Grid.Column="3" FontSize="11.5" Margin="0,2"/>
 
-                                <TextBlock Grid.Row="3" Grid.Column="0" Text="传输速度：" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
-                                <TextBlock x:Name="ProgressSpeedText" Grid.Row="3" Grid.Column="1" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,2"/>
-                                <TextBlock Grid.Row="3" Grid.Column="2" Text="剩余时间：" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="8,2,0,2"/>
-                                <TextBlock x:Name="ProgressEtaText" Grid.Row="3" Grid.Column="3" FontSize="12" FontWeight="SemiBold" Margin="0,2"/>
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="传输速度：" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
+                                <TextBlock x:Name="ProgressSpeedText" Grid.Row="3" Grid.Column="1" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,2"/>
+                                <TextBlock Grid.Row="3" Grid.Column="2" Text="剩余时间：" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="6,2,0,2"/>
+                                <TextBlock x:Name="ProgressEtaText" Grid.Row="3" Grid.Column="3" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" FontWeight="SemiBold" Margin="0,2"/>
                             </Grid>
                         </Border>
 
-                        <!-- 总进度条与百分比 -->
-                        <DockPanel Margin="0,0,0,5">
-                            <TextBlock x:Name="ProgressPercentText" DockPanel.Dock="Right" Text="0.0%" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}"/>
-                            <TextBlock Text="总体下载进度" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                        <!-- IDM 硬边总进度条（居中叠字） -->
+                        <DockPanel Margin="0,0,0,4">
+                            <TextBlock x:Name="ProgressPercentText" DockPanel.Dock="Right" Text="0.0%" FontFamily="Consolas" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}"/>
+                            <TextBlock Text="总体下载进度" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                         </DockPanel>
                         <ProgressBar x:Name="MainProgressBar"
                                      Minimum="0"
                                      Maximum="100"
                                      Value="0"
-                                     Height="10"
+                                     Height="16"
                                      Style="{StaticResource ModernProgressBarStyle}"
-                                     Margin="0,0,0,12"/>
+                                     Margin="0,0,0,10"/>
 
                         <!-- 多线程分块可视化条 + 可折叠详情表 -->
-                        <DockPanel Margin="0,0,0,5">
+                        <DockPanel Margin="0,0,0,4">
                             <Button x:Name="ToggleChunkDetailsBtn"
                                     DockPanel.Dock="Right"
                                     Content="显示分块详情"
                                     Style="{StaticResource ToolbarButtonStyle}"
-                                    Padding="8,2"
-                                    FontSize="11.5"
+                                    Padding="7,2"
+                                    FontSize="11"
                                     Margin="0"
                                     Click="ToggleChunkDetails_Click"/>
                             <TextBlock x:Name="ProgressChunkSummaryText"
                                        Text="分块下载进度"
-                                       FontSize="12"
+                                       FontSize="11.5"
                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                        VerticalAlignment="Center"/>
                         </DockPanel>
-                        <Border BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        <Border BorderBrush="{DynamicResource BorderStrongBrush}"
                                 BorderThickness="1"
-                                CornerRadius="4"
+                                CornerRadius="1"
                                 Height="18"
                                 Background="{DynamicResource ProgressTrackBrush}"
                                 ClipToBounds="True"
@@ -237,17 +232,20 @@
 
                         <DataGrid x:Name="ProgressChunkGrid"
                                   Visibility="Collapsed"
-                                  Height="128"
-                                  Margin="0,0,0,10"
+                                  Height="126"
+                                  Margin="0,0,0,8"
                                   AutoGenerateColumns="False"
                                   IsReadOnly="True"
+                                  AlternationCount="2"
                                   HeadersVisibility="Column"
-                                  GridLinesVisibility="Horizontal"
-                                  HorizontalGridLinesBrush="{DynamicResource BorderSubtleBrush}"
-                                  RowHeight="23"
-                                  FontSize="11.5"
+                                  GridLinesVisibility="All"
+                                  HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                                  VerticalGridLinesBrush="{DynamicResource GridLineBrush}"
+                                  RowHeight="22"
+                                  FontFamily="Consolas, Microsoft YaHei UI"
+                                  FontSize="11"
                                   BorderThickness="1"
-                                  BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                  BorderBrush="{DynamicResource BorderStrongBrush}"
                                   Background="{DynamicResource CardBgBrush}">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="线程 #" Binding="{Binding Index}" Width="54"/>
@@ -264,25 +262,25 @@
                                 Background="{DynamicResource DangerSoftBrush}"
                                 BorderBrush="{DynamicResource DangerBrush}"
                                 BorderThickness="1"
-                                CornerRadius="6"
-                                Padding="10,7"
-                                Margin="0,0,0,10">
+                                CornerRadius="1"
+                                Padding="8,6"
+                                Margin="0,0,0,8">
                             <DockPanel>
                                 <Button DockPanel.Dock="Right"
                                         Content="刷新地址"
                                         Style="{StaticResource ToolbarButtonStyle}"
-                                        Padding="8,3"
+                                        Padding="8,2"
                                         Margin="8,0,0,0"
                                         Click="RefreshUrl_Click"/>
                                 <TextBlock x:Name="ErrorMessageText"
                                            Foreground="{DynamicResource DangerBrush}"
-                                           FontSize="12"
+                                           FontSize="11.5"
                                            TextWrapping="Wrap"
                                            VerticalAlignment="Center"/>
                             </DockPanel>
                         </Border>
 
-                        <!-- 完成时选项（参照 IDM 下载完成选项） -->
+                        <!-- 完成时置顶选项 -->
                         <CheckBox x:Name="PopupOnCompleteCheck"
                                   Content="下载完成后弹至窗口顶部"
                                   FontSize="12"
@@ -291,31 +289,40 @@
                                   Unchecked="PopupOnCompleteCheck_Changed"/>
                     </StackPanel>
 
-                    <!-- 阶段 3：IDM 风格下载完成视图 -->
+                    <!-- 阶段 3：IDM 硬朗风格下载完成视图 -->
                     <StackPanel x:Name="CompletedPanel" Visibility="Collapsed">
-                        <DockPanel Margin="0,2,0,14">
-                            <Border DockPanel.Dock="Left"
-                                    Width="42" Height="42"
-                                    CornerRadius="21"
-                                    Background="{DynamicResource SuccessSoftBrush}"
-                                    Margin="0,0,12,0">
-                                <Path Data="M9,16.17 L4.83,12 L3.41,13.41 L9,19 L21,7 L19.59,5.59 Z"
-                                      Width="20" Height="20" Stretch="Uniform"
-                                      Fill="{DynamicResource SuccessBrush}"
-                                      HorizontalAlignment="Center"
-                                      VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="下载完成" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}"/>
-                                <TextBlock x:Name="CompletedSummaryText" Text="文件已成功保存至本地" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0"/>
-                            </StackPanel>
-                        </DockPanel>
-
                         <Border Background="{DynamicResource CardAltBgBrush}"
                                 BorderBrush="{DynamicResource BorderSubtleBrush}"
                                 BorderThickness="1"
-                                CornerRadius="6"
-                                Padding="12,10">
+                                CornerRadius="1"
+                                Margin="0,0,0,10">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Left" Width="4" Background="{DynamicResource SuccessBrush}"/>
+                                <DockPanel Margin="10,8">
+                                    <Border DockPanel.Dock="Left"
+                                            Width="32" Height="32"
+                                            CornerRadius="2"
+                                            Background="{DynamicResource SuccessBrush}"
+                                            Margin="0,0,10,0">
+                                        <Path Data="M9,16.17 L4.83,12 L3.41,13.41 L9,19 L21,7 L19.59,5.59 Z"
+                                              Width="18" Height="18" Stretch="Uniform"
+                                              Fill="White"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="下载已完成" FontSize="14.5" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}"/>
+                                        <TextBlock x:Name="CompletedSummaryText" Text="文件已成功保存至本地" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <Border Background="{DynamicResource CardBgBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                CornerRadius="1"
+                                Padding="10,8">
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
@@ -324,28 +331,36 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="72"/>
+                                    <ColumnDefinition Width="70"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="文件名：" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4"/>
-                                <TextBlock x:Name="CompletedFileNameText" Grid.Row="0" Grid.Column="1" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,4"/>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="文件名：" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,4"/>
+                                <DockPanel Grid.Row="0" Grid.Column="1" Margin="0,4">
+                                    <Image x:Name="CompletedFileIcon"
+                                           DockPanel.Dock="Left"
+                                           Width="16" Height="16"
+                                           Margin="0,0,6,0"
+                                           VerticalAlignment="Center"
+                                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    <TextBlock x:Name="CompletedFileNameText" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                </DockPanel>
 
-                                <TextBlock Grid.Row="1" Grid.Column="0" Text="文件大小：" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4"/>
-                                <TextBlock x:Name="CompletedSizeText" Grid.Row="1" Grid.Column="1" FontSize="12" Margin="0,4"/>
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="文件大小：" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4"/>
+                                <TextBlock x:Name="CompletedSizeText" Grid.Row="1" Grid.Column="1" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" Margin="0,4"/>
 
-                                <TextBlock Grid.Row="2" Grid.Column="0" Text="下载地址：" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4"/>
-                                <TextBlock x:Name="CompletedUrlText" Grid.Row="2" Grid.Column="1" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,4"/>
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="下载地址：" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4"/>
+                                <TextBlock x:Name="CompletedUrlText" Grid.Row="2" Grid.Column="1" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,4"/>
 
-                                <TextBlock Grid.Row="3" Grid.Column="0" Text="保存位置：" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4"/>
-                                <TextBlock x:Name="CompletedPathText" Grid.Row="3" Grid.Column="1" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,4"/>
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="保存位置：" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4"/>
+                                <TextBlock x:Name="CompletedPathText" Grid.Row="3" Grid.Column="1" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="0,4"/>
                             </Grid>
                         </Border>
 
                         <CheckBox x:Name="CloseAfterOpenCheck"
                                   Content="打开文件或文件夹后自动关闭窗口"
                                   FontSize="12"
-                                  Margin="0,12,0,0"
+                                  Margin="0,10,0,0"
                                   Checked="CloseAfterOpenCheck_Changed"
                                   Unchecked="CloseAfterOpenCheck_Changed"/>
                     </StackPanel>

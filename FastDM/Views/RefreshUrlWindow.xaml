@@ -12,17 +12,17 @@
         Background="{DynamicResource WindowBgBrush}"
         Foreground="{DynamicResource TextPrimaryBrush}">
 
-    <DockPanel Margin="16">
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-            <Button Content="更新并续传" Style="{StaticResource PrimaryButtonStyle}" Width="105" IsDefault="True" Click="Ok_Click"/>
-            <Button Content="取消" Style="{StaticResource ToolbarButtonStyle}" Width="80" Margin="0" IsCancel="True"/>
+    <DockPanel Margin="10">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="更新并续传" Style="{StaticResource PrimaryButtonStyle}" Width="100" IsDefault="True" Click="Ok_Click"/>
+            <Button Content="取消" Style="{StaticResource ToolbarButtonStyle}" Width="76" Margin="0" IsCancel="True"/>
         </StackPanel>
 
         <Border Background="{DynamicResource CardBgBrush}"
-                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderBrush="{DynamicResource BorderStrongBrush}"
                 BorderThickness="1"
-                CornerRadius="8"
-                Padding="14">
+                CornerRadius="2"
+                Padding="12">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <Grid>
                 <Grid.RowDefinitions>

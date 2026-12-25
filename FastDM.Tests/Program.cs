@@ -54,6 +54,7 @@ internal static class Program
             ("AddDownloadDialogOwnerAttachPolicy", TestAddDownloadDialogOwnerAttachPolicy),
             ("IdmProgressDialogLifecycleAndPopupSetting", TestIdmProgressDialogLifecycleAndPopupSetting),
             ("BridgeTasksSnapshotAndActions", TestBridgeTasksSnapshotAndActions),
+            ("NativeFileIconServiceAndBridgeIconEndpoint", TestNativeFileIconServiceAndBridgeIconEndpoint),
         };
 
         int passed = 0;
@@ -1723,6 +1724,49 @@ internal static class Program
         {
             Directory.Delete(tmpDir, true);
         }
+    }
+
+    private static async Task TestNativeFileIconServiceAndBridgeIconEndpoint()
+    {
+        // 1. 验证扩展名规范化
+        Assert(FileIconService.NormalizeExtension("archive.ZIP") == ".zip", "Expected normalized .zip");
+        Assert(FileIconService.NormalizeExtension(".PDF") == ".pdf", "Expected normalized .pdf");
+        Assert(FileIconService.NormalizeExtension("noext") == ".bin", "Expected fallback .bin");
+
+        // 2. 验证 Windows Shell API 提取的 BitmapSource 已 Freeze 且缓存命中同一实例
+        var zipIcon1 = FileIconService.GetBitmapSource("demo.zip");
+        var zipIcon2 = FileIconService.GetBitmapSource("another.ZIP");
+        Assert(zipIcon1 is not null && zipIcon1.IsFrozen, "Expected non-null frozen BitmapSource for .zip");
+        Assert(ReferenceEquals(zipIcon1, zipIcon2), "Expected cached BitmapSource instance reuse for same extension");
+
+        // 3. 验证 PNG 编码头 (89 50 4E 47)
+        var pngBytes = FileIconService.GetIconPngBytes("ubuntu.iso");
+        Assert(pngBytes is { Length: > 32 } && pngBytes[0] == 0x89 && pngBytes[1] == 0x50 && pngBytes[2] == 0x4E && pngBytes[3] == 0x47,
+            "Expected valid PNG header from GetIconPngBytes");
+
+        // 4. 验证 BridgeServer GET /api/icon 路由（含 Token 保护与 image/png 返回）
+        const string token = "icon-secret-token";
+        int port = GetFreePort();
+        using var bridge = new BridgeServer(
+            onDownload: _ => new { ok = true },
+            onPing: () => new { ok = true },
+            tokenProvider: () => token);
+        bridge.Start(port);
+
+        using var client = new HttpClient(new SocketsHttpHandler { UseProxy = false });
+        var baseUrl = $"http://127.0.0.1:{port}";
+
+        using (var unauth = await client.GetAsync($"{baseUrl}/api/icon?fileName=demo.zip"))
+            Assert(unauth.StatusCode == HttpStatusCode.Unauthorized, "Expected 401 without token on /api/icon");
+
+        using var req = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/api/icon?fileName=demo.zip");
+        req.Headers.Add("Origin", "chrome-extension://abcdefghijklmnop");
+        req.Headers.Add("X-FastDM-Token", token);
+        using var resp = await client.SendAsync(req);
+        Assert(resp.StatusCode == HttpStatusCode.OK, $"Expected 200 on /api/icon, got {resp.StatusCode}");
+        Assert(resp.Content.Headers.ContentType?.MediaType == "image/png", "Expected image/png content type");
+        var body = await resp.Content.ReadAsByteArrayAsync();
+        Assert(body.Length > 32 && body[0] == 0x89 && body[1] == 0x50, "Expected valid PNG response body");
     }
 
     private static string CreateTempDir()
