@@ -29,6 +29,7 @@ public sealed class AppSettings
     public string BypassModifierKey { get; set; } = "Alt"; // 浏览器点击时按住该组合键临时绕过接管：Alt / Ctrl / Shift / Ctrl+Alt / Shift+Alt / Ctrl+Shift / None
     public bool AutoStartBrowserDownloads { get; set; } = true;
     public bool PopupToTopOnComplete { get; set; } = true;
+    public bool ClosePopupAfterOpen { get; set; } = true;
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public bool MonitorClipboard { get; set; } = true;
     public bool OrganizeByCategory { get; set; } = false;
@@ -166,6 +167,7 @@ public sealed class AppSettings
             BypassModifierKey = BypassModifierKey,
             AutoStartBrowserDownloads = AutoStartBrowserDownloads,
             PopupToTopOnComplete = PopupToTopOnComplete,
+            ClosePopupAfterOpen = ClosePopupAfterOpen,
             MinimizeToTrayOnClose = MinimizeToTrayOnClose,
             MonitorClipboard = MonitorClipboard,
             OrganizeByCategory = OrganizeByCategory,

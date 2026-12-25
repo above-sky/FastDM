@@ -1126,6 +1126,11 @@ public partial class MainWindow : Window
             {
                 _manager.Settings.PopupToTopOnComplete = enabled;
                 _manager.Settings.Save();
+            },
+            onCloseAfterOpenChanged: enabled =>
+            {
+                _manager.Settings.ClosePopupAfterOpen = enabled;
+                _manager.Settings.Save();
             });
 
         bool attachOwner = AddDownloadWindow.ShouldAttachToOwner(
@@ -1170,6 +1175,11 @@ public partial class MainWindow : Window
             onPopupToTopChanged: enabled =>
             {
                 _manager.Settings.PopupToTopOnComplete = enabled;
+                _manager.Settings.Save();
+            },
+            onCloseAfterOpenChanged: enabled =>
+            {
+                _manager.Settings.ClosePopupAfterOpen = enabled;
                 _manager.Settings.Save();
             })
         {

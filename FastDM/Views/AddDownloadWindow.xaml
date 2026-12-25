@@ -341,6 +341,13 @@
                                 <TextBlock x:Name="CompletedPathText" Grid.Row="3" Grid.Column="1" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,4"/>
                             </Grid>
                         </Border>
+
+                        <CheckBox x:Name="CloseAfterOpenCheck"
+                                  Content="打开文件或文件夹后自动关闭窗口"
+                                  FontSize="12"
+                                  Margin="0,12,0,0"
+                                  Checked="CloseAfterOpenCheck_Changed"
+                                  Unchecked="CloseAfterOpenCheck_Changed"/>
                     </StackPanel>
                 </Grid>
             </ScrollViewer>

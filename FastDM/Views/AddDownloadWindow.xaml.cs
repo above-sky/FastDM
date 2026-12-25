@@ -44,6 +44,7 @@ public partial class AddDownloadWindow : Window
     private readonly AppSettings _settings;
     private readonly Func<AddDownloadWindow, DownloadTaskItem?>? _onConfirm;
     private readonly Action<bool>? _onPopupToTopChanged;
+    private readonly Action<bool>? _onCloseAfterOpenChanged;
     private readonly ObservableCollection<ChunkDisplayRow> _chunkRows = new();
     private DispatcherTimer? _progressTimer;
     private DownloadTaskItem? _trackedTask;
@@ -71,7 +72,8 @@ public partial class AddDownloadWindow : Window
         string? initialFileName = null,
         DownloadManager? manager = null,
         Func<AddDownloadWindow, DownloadTaskItem?>? onConfirm = null,
-        Action<bool>? onPopupToTopChanged = null)
+        Action<bool>? onPopupToTopChanged = null,
+        Action<bool>? onCloseAfterOpenChanged = null)
     {
         InitializeComponent();
         ThemeManager.ApplyWindowTitleBarTheme(this);
@@ -80,6 +82,7 @@ public partial class AddDownloadWindow : Window
         _manager = manager;
         _onConfirm = onConfirm;
         _onPopupToTopChanged = onPopupToTopChanged;
+        _onCloseAfterOpenChanged = onCloseAfterOpenChanged;
 
         UrlBox.Text = initialUrl ?? string.Empty;
         FileNameBox.Text = initialFileName ?? string.Empty;
@@ -88,6 +91,7 @@ public partial class AddDownloadWindow : Window
 
         _suppressPopupCheckEvent = true;
         PopupOnCompleteCheck.IsChecked = settings.PopupToTopOnComplete;
+        CloseAfterOpenCheck.IsChecked = settings.ClosePopupAfterOpen;
         _suppressPopupCheckEvent = false;
 
         ProgressChunkGrid.ItemsSource = _chunkRows;
@@ -200,6 +204,7 @@ public partial class AddDownloadWindow : Window
 
         _suppressPopupCheckEvent = true;
         PopupOnCompleteCheck.IsChecked = _settings.PopupToTopOnComplete;
+        CloseAfterOpenCheck.IsChecked = _settings.ClosePopupAfterOpen;
         _suppressPopupCheckEvent = false;
 
         ApplyViewMode(GetDialogModeForStatus(task.Status));
@@ -496,6 +501,9 @@ public partial class AddDownloadWindow : Window
             ChunkDisplayRow.SyncCollection(_chunkRows, _trackedTask.SnapshotChunks());
     }
 
+    public static bool ShouldCloseAfterOpen(bool closePopupAfterOpen, bool openedSuccessfully) =>
+        closePopupAfterOpen && openedSuccessfully;
+
     private void PopupOnCompleteCheck_Changed(object sender, RoutedEventArgs e)
     {
         if (_suppressPopupCheckEvent)
@@ -503,6 +511,15 @@ public partial class AddDownloadWindow : Window
         bool enabled = PopupOnCompleteCheck.IsChecked == true;
         _settings.PopupToTopOnComplete = enabled;
         _onPopupToTopChanged?.Invoke(enabled);
+    }
+
+    private void CloseAfterOpenCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_suppressPopupCheckEvent)
+            return;
+        bool enabled = CloseAfterOpenCheck.IsChecked == true;
+        _settings.ClosePopupAfterOpen = enabled;
+        _onCloseAfterOpenChanged?.Invoke(enabled);
     }
 
     private void BrowseDir_Click(object sender, RoutedEventArgs e)
@@ -630,6 +647,8 @@ public partial class AddDownloadWindow : Window
         try
         {
             Process.Start(new ProcessStartInfo(_trackedTask.FullPath) { UseShellExecute = true });
+            if (ShouldCloseAfterOpen(_settings.ClosePopupAfterOpen, openedSuccessfully: true))
+                Close();
         }
         catch (Exception ex)
         {
@@ -643,10 +662,24 @@ public partial class AddDownloadWindow : Window
             return;
         try
         {
+            bool opened = false;
             if (File.Exists(_trackedTask.FullPath))
+            {
                 Process.Start("explorer.exe", $"/select,\"{_trackedTask.FullPath}\"");
+                opened = true;
+            }
             else if (Directory.Exists(_trackedTask.SaveDirectory))
+            {
                 Process.Start(new ProcessStartInfo(_trackedTask.SaveDirectory) { UseShellExecute = true });
+                opened = true;
+            }
+            else
+            {
+                MessageBox.Show(this, "目标文件夹不存在或已被移动。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+
+            if (ShouldCloseAfterOpen(_settings.ClosePopupAfterOpen, opened))
+                Close();
         }
         catch (Exception ex)
         {

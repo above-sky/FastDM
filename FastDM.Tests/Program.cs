@@ -1455,16 +1455,28 @@ internal static class Program
             var settingsPath = Path.Combine(tmpDir, "settings.json");
             var def = new AppSettings();
             Assert(def.PopupToTopOnComplete, "PopupToTopOnComplete should default to true");
+            Assert(def.ClosePopupAfterOpen, "ClosePopupAfterOpen should default to true");
 
             def.PopupToTopOnComplete = false;
+            def.ClosePopupAfterOpen = false;
             def.Save(settingsPath);
             var reloadedOff = AppSettings.Load(settingsPath);
             Assert(!reloadedOff.PopupToTopOnComplete, "PopupToTopOnComplete=false must persist across Save/Load");
+            Assert(!reloadedOff.ClosePopupAfterOpen, "ClosePopupAfterOpen=false must persist across Save/Load");
 
             reloadedOff.PopupToTopOnComplete = true;
+            reloadedOff.ClosePopupAfterOpen = true;
             reloadedOff.Save(settingsPath);
             var reloadedOn = AppSettings.Load(settingsPath);
             Assert(reloadedOn.PopupToTopOnComplete, "PopupToTopOnComplete=true must persist across Save/Load");
+            Assert(reloadedOn.ClosePopupAfterOpen, "ClosePopupAfterOpen=true must persist across Save/Load");
+
+            Assert(AddDownloadWindow.ShouldCloseAfterOpen(closePopupAfterOpen: true, openedSuccessfully: true),
+                "Should close popup after open when setting is enabled and open succeeded");
+            Assert(!AddDownloadWindow.ShouldCloseAfterOpen(closePopupAfterOpen: true, openedSuccessfully: false),
+                "Must not close popup when open failed");
+            Assert(!AddDownloadWindow.ShouldCloseAfterOpen(closePopupAfterOpen: false, openedSuccessfully: true),
+                "Must not close popup when setting is disabled");
 
             // 2. 验证阶段状态映射（下载中 -> Progress，完成 -> Completed）
             Assert(AddDownloadWindow.GetDialogModeForStatus(DownloadStatus.Downloading) == AddDownloadViewMode.Progress,

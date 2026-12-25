@@ -1,6 +1,7 @@
 const DEFAULT_SETTINGS = {
   enabled: true,
   showBadge: true,
+  closeAfterOpen: true,
   bridgePort: 16888,
   bridgeToken: "",
   minSizeMb: 0,
@@ -18,6 +19,7 @@ const state = {
   port: DEFAULT_SETTINGS.bridgePort,
   token: "",
   showBadge: true,
+  closeAfterOpen: true,
   activeTab: "tasks",
   filter: "all",
   search: "",
@@ -65,6 +67,7 @@ const taskListEl = document.getElementById("taskList");
 // Settings panel
 const enabledEl = document.getElementById("enabled");
 const showBadgeEl = document.getElementById("showBadge");
+const closeAfterOpenEl = document.getElementById("closeAfterOpen");
 const portEl = document.getElementById("bridgePort");
 const tokenEl = document.getElementById("bridgeToken");
 const minSizeEl = document.getElementById("minSizeMb");
@@ -608,6 +611,10 @@ async function runTaskAction(action, taskId, options = {}) {
 
     if (res.ok && res.data && res.data.ok) {
       if (options.successToast) showToast(options.successToast);
+      if (state.closeAfterOpen && (action === "open_file" || action === "open_folder")) {
+        window.close();
+        return;
+      }
     } else {
       const msg = (res.data && res.data.error) || `操作失败 (HTTP ${res.status})`;
       showToast(msg);
@@ -726,16 +733,19 @@ saveBtn.addEventListener("click", async () => {
   const bridgeToken = tokenEl.value.trim();
   const minSizeMb = Math.max(0, Number(minSizeEl.value) || 0);
   const showBadge = showBadgeEl.checked;
+  const closeAfterOpen = closeAfterOpenEl.checked;
   portEl.value = String(bridgePort);
   minSizeEl.value = String(minSizeMb);
 
   state.port = bridgePort;
   state.token = bridgeToken;
   state.showBadge = showBadge;
+  state.closeAfterOpen = closeAfterOpen;
 
   await chrome.storage.local.set({
     enabled: enabledEl.checked,
     showBadge,
+    closeAfterOpen,
     bridgePort,
     bridgeToken,
     minSizeMb,
@@ -762,9 +772,11 @@ async function init() {
   state.port = Number(stored.bridgePort) || DEFAULT_SETTINGS.bridgePort;
   state.token = String(stored.bridgeToken || "").trim();
   state.showBadge = stored.showBadge !== false;
+  state.closeAfterOpen = stored.closeAfterOpen !== false;
 
   enabledEl.checked = Boolean(stored.enabled);
   showBadgeEl.checked = state.showBadge;
+  closeAfterOpenEl.checked = state.closeAfterOpen;
   portEl.value = String(state.port);
   tokenEl.value = state.token;
   minSizeEl.value = String(stored.minSizeMb || 0);
