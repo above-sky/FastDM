@@ -2,7 +2,7 @@
 
 ## 当前版本号
 
-- **当前版本**：`1.0.11.261224`
+- **当前版本**：`1.0.12.261225`
 
 ## 版本号规则（必须严格遵守）
 
@@ -13,7 +13,7 @@
    - **未经用户明确要求，严禁修改前两位版本号（`MAJOR.MINOR`）**。
    - 同步更新本文件（`AGENTS.md`）中的“当前版本”记录与 `installer/FastDM.iss`、`installer/build-installer.ps1` 中的默认版本号。
 
-## 打包与发行版发布流程（每次修改后必做）
+## 打包与发行版发布流程
 
 1. 运行自动化测试确认全部通过：
    ```powershell
@@ -30,7 +30,7 @@
    git commit -m "chore: bump version to <新版本号>"
    git push origin main
    ```
-4. 使用 GitHub CLI 将安装程序发布为新的 GitHub Release：
+4. 若用户要求，使用 GitHub CLI 将安装程序发布为新的 GitHub Release：
    ```powershell
    gh release create v<新版本号> dist\FastDM-Setup-<新版本号>.exe --title "FastDM v<新版本号>" --notes "<本次更新说明>"
    ```

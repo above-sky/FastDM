@@ -1508,6 +1508,30 @@ internal static class Program
             Assert(mgr.ContainsTask(added.Id), "Expected ContainsTask == true after AddTask");
             await mgr.DeleteTaskAsync(added, deleteFiles: false);
             Assert(!mgr.ContainsTask(added.Id), "Expected ContainsTask == false after DeleteTaskAsync");
+
+            // 6. 验证下载完成后耗时与平均速度被冻结，不再随时间继续递增
+            using var server = new LocalTestServer(CreatePayload(64 * 1024), supportRange: true, chunkDelayMs: 25);
+            var doneTask = new DownloadTaskItem
+            {
+                Url = $"{server.BaseUrl}/files/timed.bin",
+                SaveDirectory = tmpDir,
+                FileName = "timed.bin",
+                ThreadCount = 2
+            };
+            var engine = new DownloadEngine();
+            await engine.DownloadAsync(doneTask, new EngineOptions(NoProxy: true), null, null, null, CancellationToken.None);
+            Assert(doneTask.CompletedDurationSeconds is > 0, "Expected CompletedDurationSeconds recorded on completion");
+            Assert(doneTask.CompletedAverageSpeedBytesPerSec is > 0, "Expected CompletedAverageSpeedBytesPerSec recorded on completion");
+            double frozenSec = doneTask.CompletedDurationSeconds!.Value;
+            double frozenAvg = doneTask.CompletedAverageSpeedBytesPerSec!.Value;
+            var summary1 = AddDownloadWindow.FormatCompletedSummary(TimeSpan.FromSeconds(frozenSec), doneTask.TotalSize, frozenAvg);
+            await Task.Delay(250);
+            Assert(doneTask.CompletedDurationSeconds == frozenSec, "CompletedDurationSeconds must stay frozen after completion");
+            var summary2 = AddDownloadWindow.FormatCompletedSummary(TimeSpan.FromSeconds(doneTask.CompletedDurationSeconds!.Value), doneTask.TotalSize, doneTask.CompletedAverageSpeedBytesPerSec);
+            Assert(summary1 == summary2 && summary1.StartsWith("耗时 ", StringComparison.Ordinal),
+                $"Expected frozen completed summary, got '{summary1}' vs '{summary2}'");
+            Assert(AddDownloadWindow.FormatCompletedSummary(TimeSpan.Zero, 1024) == "文件已成功保存至本地",
+                "Zero elapsed should show static fallback text");
         }
         finally
         {

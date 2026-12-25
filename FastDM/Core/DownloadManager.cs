@@ -284,6 +284,8 @@ public sealed class DownloadManager : IDisposable
             item.Chunks.Clear();
         }
         item.DownloadedBytes = 0;
+        item.CompletedDurationSeconds = null;
+        item.CompletedAverageSpeedBytesPerSec = null;
         item.Status = DownloadStatus.Queued;
         item.StatusMessage = string.Empty;
         SaveTasks();
@@ -433,6 +435,8 @@ public sealed class DownloadManager : IDisposable
                     ExtraHeaders = new Dictionary<string, string>(t.ExtraHeaders),
                     ETag = t.ETag,
                     LastModified = t.LastModified,
+                    CompletedDurationSeconds = t.CompletedDurationSeconds,
+                    CompletedAverageSpeedBytesPerSec = t.CompletedAverageSpeedBytesPerSec,
                     CreatedAt = t.CreatedAt,
                     TotalSize = t.TotalSize,
                     DownloadedBytes = t.DownloadedBytes,

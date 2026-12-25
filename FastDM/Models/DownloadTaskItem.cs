@@ -37,6 +37,8 @@ public sealed class DownloadTaskItem : INotifyPropertyChanged
     public Dictionary<string, string> ExtraHeaders { get; set; } = new();
     public string? ETag { get; set; }
     public string? LastModified { get; set; }
+    public double? CompletedDurationSeconds { get; set; }
+    public double? CompletedAverageSpeedBytesPerSec { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public List<ChunkState> Chunks { get; set; } = new();
 

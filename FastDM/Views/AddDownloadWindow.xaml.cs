@@ -48,6 +48,9 @@ public partial class AddDownloadWindow : Window
     private DispatcherTimer? _progressTimer;
     private DownloadTaskItem? _trackedTask;
     private DateTime _trackingStartedAt;
+    private TimeSpan? _frozenCompletedElapsed;
+    private double? _frozenAverageSpeed;
+    private bool _completedViewRendered;
     private bool _handledCompletion;
     private bool _isChunkDetailsExpanded;
     private bool _suppressPopupCheckEvent;
@@ -140,6 +143,24 @@ public partial class AddDownloadWindow : Window
         };
     }
 
+    public static string FormatCompletedSummary(TimeSpan? elapsed, long totalSize, double? averageSpeedBytesPerSec = null)
+    {
+        if (elapsed.HasValue && elapsed.Value.TotalSeconds > 0 && totalSize > 0)
+        {
+            double sec = elapsed.Value.TotalSeconds;
+            double avgSpeed = averageSpeedBytesPerSec is > 0
+                ? averageSpeedBytesPerSec.Value
+                : totalSize / Math.Max(sec, 0.01);
+            string elapsedText = elapsed.Value.TotalMinutes >= 1
+                ? $"{(int)elapsed.Value.TotalMinutes}m {elapsed.Value.Seconds:D2}s"
+                : sec < 0.1
+                    ? $"{sec:F2}s"
+                    : $"{sec:F1}s";
+            return $"耗时 {elapsedText} | 平均速度 {DownloadTaskItem.FormatBytes(avgSpeed)}/s";
+        }
+        return "文件已成功保存至本地";
+    }
+
     public void BringOnlyThisWindowToFront()
     {
         ShowInTaskbar = true;
@@ -158,6 +179,19 @@ public partial class AddDownloadWindow : Window
         _trackedTask = task;
         _trackingStartedAt = DateTime.Now;
         _handledCompletion = task.Status == DownloadStatus.Completed;
+        _completedViewRendered = false;
+        if (task.Status == DownloadStatus.Completed)
+        {
+            _frozenCompletedElapsed = task.CompletedDurationSeconds.HasValue
+                ? TimeSpan.FromSeconds(task.CompletedDurationSeconds.Value)
+                : TimeSpan.Zero;
+            _frozenAverageSpeed = task.CompletedAverageSpeedBytesPerSec;
+        }
+        else
+        {
+            _frozenCompletedElapsed = null;
+            _frozenAverageSpeed = null;
+        }
 
         // 切入进度模式后解除 Owner 并显示在任务栏，确保完全独立于主窗口，完成置顶时不会连带拉起主窗口
         if (Owner is not null)
@@ -224,13 +258,28 @@ public partial class AddDownloadWindow : Window
 
         if (task.Status == DownloadStatus.Completed)
         {
-            DialogTaskbarProgress.ProgressState = TaskbarItemProgressState.None;
-            DialogTaskbarProgress.ProgressValue = 0;
+            if (_frozenCompletedElapsed is null)
+            {
+                _frozenCompletedElapsed = task.CompletedDurationSeconds.HasValue
+                    ? TimeSpan.FromSeconds(task.CompletedDurationSeconds.Value)
+                    : (DateTime.Now - _trackingStartedAt);
+                _frozenAverageSpeed = task.CompletedAverageSpeedBytesPerSec;
+            }
 
-            if (CurrentMode != AddDownloadViewMode.Completed)
-                ApplyViewMode(AddDownloadViewMode.Completed);
+            if (!_completedViewRendered || CurrentMode != AddDownloadViewMode.Completed)
+            {
+                DialogTaskbarProgress.ProgressState = TaskbarItemProgressState.None;
+                DialogTaskbarProgress.ProgressValue = 0;
 
-            UpdateCompletedView(task);
+                if (CurrentMode != AddDownloadViewMode.Completed)
+                    ApplyViewMode(AddDownloadViewMode.Completed);
+
+                UpdateCompletedView(task);
+                _completedViewRendered = true;
+
+                if (_progressTimer is not null)
+                    _progressTimer.Interval = TimeSpan.FromMilliseconds(500);
+            }
 
             bool shouldPop = ShouldPopToTopOnCompletion(
                 PopupOnCompleteCheck.IsChecked == true,
@@ -243,11 +292,16 @@ public partial class AddDownloadWindow : Window
             return;
         }
 
-        // 若任务在主窗口被重新下载，自动从完成页切回进度页
+        // 若任务在主窗口被重新下载，自动从完成页切回进度页并重新计时
         if (CurrentMode != AddDownloadViewMode.Progress)
         {
             _handledCompletion = false;
+            _completedViewRendered = false;
+            _frozenCompletedElapsed = null;
+            _frozenAverageSpeed = null;
             _trackingStartedAt = DateTime.Now;
+            if (_progressTimer is not null)
+                _progressTimer.Interval = TimeSpan.FromMilliseconds(200);
             ApplyViewMode(AddDownloadViewMode.Progress);
         }
 
@@ -317,20 +371,10 @@ public partial class AddDownloadWindow : Window
         CompletedUrlText.ToolTip = task.Url;
         CompletedPathText.Text = task.FullPath;
         CompletedPathText.ToolTip = task.FullPath;
-
-        var elapsed = DateTime.Now - _trackingStartedAt;
-        if (elapsed.TotalSeconds >= 0.5 && task.TotalSize > 0)
-        {
-            double avgSpeed = task.TotalSize / elapsed.TotalSeconds;
-            string elapsedText = elapsed.TotalMinutes >= 1
-                ? $"{(int)elapsed.TotalMinutes}m {elapsed.Seconds:D2}s"
-                : $"{elapsed.TotalSeconds:F1}s";
-            CompletedSummaryText.Text = $"耗时 {elapsedText} | 平均速度 {DownloadTaskItem.FormatBytes(avgSpeed)}/s";
-        }
-        else
-        {
-            CompletedSummaryText.Text = "文件已成功保存至本地";
-        }
+        CompletedSummaryText.Text = FormatCompletedSummary(
+            _frozenCompletedElapsed,
+            task.TotalSize,
+            _frozenAverageSpeed);
     }
 
     private void ApplyStatusPillColors(DownloadStatus status)

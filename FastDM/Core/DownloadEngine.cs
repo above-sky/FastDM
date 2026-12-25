@@ -1034,11 +1034,18 @@ public sealed class DownloadEngine
             var finalPath = task.FullPath;
             File.Move(task.TempPath, finalPath, overwrite: true);
 
+            sw.Stop();
+            double elapsedSec = sw.Elapsed.TotalSeconds;
+            long sessionBytes = Interlocked.Read(ref sessionDownloaded);
+            double avgSpeed = sessionBytes / Math.Max(elapsedSec, 0.01);
+
             task.DownloadedBytes = probe.TotalSize >= 0 ? probe.TotalSize : Interlocked.Read(ref totalDownloaded);
             if (task.TotalSize < 0)
                 task.TotalSize = task.DownloadedBytes;
             task.SpeedBytesPerSec = 0;
             task.EtaSeconds = null;
+            task.CompletedDurationSeconds = elapsedSec;
+            task.CompletedAverageSpeedBytesPerSec = avgSpeed;
             task.Status = DownloadStatus.Completed;
             task.StatusMessage = string.Empty;
             lock (task.ChunksSyncRoot)
@@ -1049,7 +1056,7 @@ public sealed class DownloadEngine
             ScrubSensitiveHeaders(task);
             onCheckpointDirty?.Invoke();
             onProgress?.Invoke(task);
-            onLog?.Invoke($"[{task.FileName}] 下载完成！平均速度 {DownloadTaskItem.FormatBytes(Interlocked.Read(ref sessionDownloaded) / Math.Max(sw.Elapsed.TotalSeconds, 0.01))}/s");
+            onLog?.Invoke($"[{task.FileName}] 下载完成！平均速度 {DownloadTaskItem.FormatBytes(avgSpeed)}/s");
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
